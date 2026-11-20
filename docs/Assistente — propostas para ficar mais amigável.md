@@ -168,3 +168,9 @@ Ajustes que faltam:
 - **D:** "Novembro 2026", "Previsão", "Nenhuma fora das dívidas" e "Separe cerca de R$ 50,00 este mês para a reserva".
 - **B:** "Se guardar toda a sobra" entrou só no `aria-label` do gráfico; o título visível continua "Quanto você pode juntar".
 - **Para decidir:** o Assistente conta novembro pelo vencimento (R$ 1.479,52, 14 parcelas) e Relatórios pelo mês do pagamento (R$ 1.617,52, 15). A diferença é uma parcela da Estácio de R$ 138,00, vencida em 16/10 e paga em 12/11. As duas regras fazem sentido; vale escolher uma e usar nas duas telas.
+
+**3ª rodada (19/11/2026, fim do dia): B e regra de mês resolvidos.**
+
+- **B:** o título visível já é "Se guardar toda a sobra" em `index.html` desde o commit `c32f8fc`. A conferência da tarde provavelmente pegou a versão antiga no cache do service worker, que priorizava o cache. O commit `95b6fd0` passou o service worker para rede primeiro (cache `dividas-v9`).
+- **Regra de mês:** ficou a de Relatórios. O Assistente conta a parcela paga no mês do pagamento (`pagoEm`, ou o vencimento se faltar a data) e a pendente no mês do vencimento (`mesDaParcela` em `assistente.js`). Novembro deve mostrar R$ 1.617,52 em 15 parcelas nas duas telas.
+- **A conferir no app publicado:** o título da projeção e o valor de novembro igual em Visão Geral, Próximos meses e Relatórios.
