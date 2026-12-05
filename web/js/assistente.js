@@ -188,7 +188,8 @@
   function ultimaParcelaPendente() {
     const divs = window.getDividas ? window.getDividas() : [];
     let max = null;
-    divs.forEach((d) =>
+    // recorrentes (aluguel, luz...) nao "terminam": ficam fora desta data
+    divs.filter((d) => !d.recorrente).forEach((d) =>
       (d.parcelas || []).forEach((p) => {
         if (p.status !== "pendente" || !p.vencimento) return;
         const dt = new Date(p.vencimento + "T00:00:00");
@@ -745,7 +746,7 @@
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
             <div>
               <div style="font-weight:700;font-size:15px">${escapeHtml(d.nome)}</div>
-              <div style="font-size:12px;color:var(--text-secondary)">${pagas}/${total} parcelas pagas</div>
+              <div style="font-size:12px;color:var(--text-secondary)">${d.recorrente ? "Conta mensal" : `${pagas}/${total} parcelas pagas`}</div>
             </div>
             <div style="text-align:right">
               <div style="font-weight:700;color:${quitada ? "var(--success)" : "var(--danger)"}">
@@ -1185,7 +1186,9 @@
       .map(d => {
         const nome = d.nome || d.descricao || 'Divida';
         const val = fmt(d.valorTotal || d.valor || 0);
-        const parc = d.parcelas ? ' -- ' + d.parcelas + 'x' : '';
+        const parc = d.recorrente
+          ? ' por mes (recorrente)'
+          : d.parcelas ? ' -- ' + d.parcelas.length + 'x' : '';
         return '* ' + nome + ': ' + val + parc;
       })
       .join('\n');

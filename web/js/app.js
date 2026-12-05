@@ -67,6 +67,11 @@
           dt.setMonth(dt.getMonth() + m);
           return dt.toISOString().split("T")[0];
         };
+
+        // regras puras da recorrente ficam em js/regras.js (testadas em tests/unit)
+        const { vencimentoRecorrente, qtdMesesRecorrente, completarRecorrente, mesCurto } =
+          window.Regras;
+
         // Lê um token de cor do CSS (respeita modo claro/escuro); usado nos gráficos
         const corTema = (nome) =>
           getComputedStyle(document.documentElement).getPropertyValue(nome).trim();
@@ -796,6 +801,9 @@
 
           if (!navigator.onLine) {
             dividas = carregarCacheDividas();
+            dividas.forEach((d) => {
+              if (completarRecorrente(d)) salvarDividaNoBanco(d);
+            });
             atualizarStatusSincronizacao("Modo offline");
             atualizarDashboard();
             return;
@@ -832,6 +840,10 @@
 
               const data = snapshot.val();
               dividas = data ? Object.values(data) : [];
+              // recorrentes: cria os meses novos ao abrir o app
+              dividas.forEach((d) => {
+                if (completarRecorrente(d)) salvarDividaNoBanco(d);
+              });
               salvarCacheDividas();
               console.log("✅ Dividas carregadas:", dividas.length);
 
@@ -1072,7 +1084,8 @@
           document.getElementById("nomeDivida").value = "";
           document.getElementById("categoriaDivida").value = "cartao";
           document.getElementById("valorTotal").value = "";
-          document.getElementById("parceladaCheck").checked = false;
+          document.getElementById("tipoDivida").value = "unica";
+          document.getElementById("terminaEm").value = "";
           window.toggleParcelamento();
           document.getElementById("numParcelas").value = 2;
           document.getElementById("valorParcela").value = "";
@@ -1082,7 +1095,7 @@
           document
             .getElementById("adicionarScreen")
             .removeAttribute("data-editing-id");
-          ["grupoNome", "grupoValor", "grupoParcelas", "grupoData"].forEach(
+          ["grupoNome", "grupoValor", "grupoParcelas", "grupoData", "grupoTerminaEm"].forEach(
             (id) => marcarErro(id, false),
           );
           // modo "nova divida"
@@ -1100,10 +1113,20 @@
           });
 
         window.toggleParcelamento = () => {
+          const tipo = document.getElementById("tipoDivida").value;
+          const editando = document
+            .getElementById("adicionarScreen")
+            .hasAttribute("data-editing-id");
+          document.getElementById("parceladaCheck").checked = tipo === "parcelada";
           document.getElementById("parcelamentoFields").style.display =
-            document.getElementById("parceladaCheck").checked
-              ? "block"
-              : "none";
+            tipo === "parcelada" ? "block" : "none";
+          document.getElementById("recorrenciaFields").style.display =
+            tipo === "recorrente" ? "block" : "none";
+          document.getElementById("labelValorTotal").textContent =
+            tipo === "recorrente" ? "Valor mensal (R$)" : "Valor Total (R$)";
+          // "Pago (todas)" não faz sentido para recorrente
+          document.getElementById("grupoStatus").style.display =
+            editando || tipo === "recorrente" ? "none" : "";
           calcularValorParcela();
         };
 
@@ -1142,24 +1165,29 @@
           const nome = document.getElementById("nomeDivida").value.trim();
           const cat = document.getElementById("categoriaDivida").value;
           const vt = parseFloat(document.getElementById("valorTotal").value);
-          const parc = document.getElementById("parceladaCheck").checked;
+          const tipo = document.getElementById("tipoDivida").value;
+          const rec = tipo === "recorrente";
+          const parc = tipo === "parcelada";
           const np =
             parseInt(document.getElementById("numParcelas").value) || 1;
           const dbv = document.getElementById("dataVencimento").value;
           const obs = document.getElementById("observacaoDivida").value.trim();
-          const st = document.getElementById("statusDivida").value;
+          const st = rec ? "pendente" : document.getElementById("statusDivida").value;
+          const terminaEm = rec ? document.getElementById("terminaEm").value : "";
 
           const nomeInvalido = !nome;
           const valorInvalido = isNaN(vt) || vt <= 0;
           const parcelasInvalidas = parc && np < 2;
           const dataInvalida = !dbv;
+          const fimInvalido = !!(terminaEm && dbv && terminaEm < dbv.slice(0, 7));
 
           marcarErro("grupoNome", nomeInvalido);
           marcarErro("grupoValor", valorInvalido);
           marcarErro("grupoParcelas", parcelasInvalidas);
           marcarErro("grupoData", dataInvalida);
+          marcarErro("grupoTerminaEm", fimInvalido);
 
-          if (nomeInvalido || valorInvalido || parcelasInvalidas || dataInvalida) {
+          if (nomeInvalido || valorInvalido || parcelasInvalidas || dataInvalida || fimInvalido) {
             const primeiroComErro = document.querySelector(".form-group.com-erro");
             if (primeiroComErro) {
               primeiroComErro.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -1184,15 +1212,40 @@
             : null;
           const parcelasAntigas = dividaEmEdicao?.parcelas || [];
 
+          const novoId = eid || Date.now().toString();
+
+          // recorrente: valor ajustado num mês (ou já pago) é mantido;
+          // os demais pendentes seguem o novo valor mensal
+          const eraRecorrente = !!dividaEmEdicao?.recorrente;
+          const valorDaAntiga = (antiga) => {
+            if (!rec) return vp;
+            if (!eraRecorrente) return vt;
+            if (antiga.status === "pago") return antiga.valor;
+            return antiga.valor === dividaEmEdicao.valorTotal ? vt : antiga.valor;
+          };
+          const qtd = rec ? qtdMesesRecorrente(dbv, terminaEm) : parc ? np : 1;
+          const venc = (i) =>
+            rec ? vencimentoRecorrente(dbv, i) : adicionarMeses(dbv, i);
+          if (rec) vp = vt;
+
           let ps = [];
-          for (let i = 0; i < (parc ? np : 1); i++) {
+          for (let i = 0; i < qtd; i++) {
             const numero = i + 1;
             const antiga = parcelasAntigas.find((p) => p.numero === numero);
             if (antiga) {
               ps.push({
                 ...antiga,
-                vencimento: adicionarMeses(dbv, i),
-                valor: vp,
+                vencimento: venc(i),
+                valor: valorDaAntiga(antiga),
+              });
+            } else if (rec) {
+              ps.push({
+                id: `${novoId}_r${numero}`,
+                numero,
+                vencimento: venc(i),
+                valor: vt,
+                status: "pendente",
+                pagoEm: null,
               });
             } else {
               ps.push({
@@ -1206,6 +1259,18 @@
             }
           }
 
+          if (rec) {
+            // meses já pagos além do novo fim continuam no histórico
+            parcelasAntigas
+              .filter((p) => p.numero > qtd && p.status === "pago")
+              .forEach((p) => ps.push(p));
+          }
+          const extrasRecorrencia = {
+            recorrente: rec,
+            inicio: rec ? dbv : null,
+            terminaEm: rec && terminaEm ? terminaEm : null,
+          };
+
           let dividaAtual;
           if (eid) {
             const idx = dividas.findIndex((d) => d.id === eid);
@@ -1216,7 +1281,8 @@
                 categoria: cat,
                 valorTotal: vt,
                 parcelada: parc,
-                numParcelas: np,
+                numParcelas: rec ? ps.length : np,
+                ...extrasRecorrencia,
                 parcelas: ps,
                 observacao: obs,
               };
@@ -1227,12 +1293,13 @@
               .removeAttribute("data-editing-id");
           } else {
             dividaAtual = {
-              id: Date.now().toString(),
+              id: novoId,
               nome,
               categoria: cat,
               valorTotal: vt,
               parcelada: parc,
-              numParcelas: np,
+              numParcelas: rec ? ps.length : np,
+              ...extrasRecorrencia,
               parcelas: ps,
               observacao: obs,
               criadoEm: agoraISO(),
@@ -1256,7 +1323,12 @@
           document.getElementById("categoriaDivida").value =
             d.categoria || "outros";
           document.getElementById("valorTotal").value = d.valorTotal;
-          document.getElementById("parceladaCheck").checked = d.parcelada;
+          document.getElementById("tipoDivida").value = d.recorrente
+            ? "recorrente"
+            : d.parcelada
+              ? "parcelada"
+              : "unica";
+          document.getElementById("terminaEm").value = d.terminaEm || "";
           window.toggleParcelamento();
           if (d.parcelada) {
             document.getElementById("numParcelas").value = d.numParcelas;
@@ -1264,7 +1336,7 @@
               d.parcelas[0]?.valor || "";
           }
           document.getElementById("dataVencimento").value =
-            d.parcelas[0]?.vencimento || hojeStr();
+            (d.recorrente && d.inicio) || d.parcelas[0]?.vencimento || hojeStr();
           document.getElementById("observacaoDivida").value =
             d.observacao || "";
           // modo "editar": status e preservado por parcela (achado 01), campo escondido
@@ -1352,6 +1424,26 @@
           container.appendChild(el);
           timer = setTimeout(() => el.remove(), ms);
         }
+
+        // recorrente: ajusta o valor de um mês (conta de luz, água...)
+        window.alterarValorParcela = async (did, pid, valor) => {
+          const d = dividas.find((x) => x.id === did);
+          const p = d?.parcelas?.find((x) => x.id === pid);
+          if (!p) return;
+          const v = Math.round(parseFloat(valor) * 100) / 100;
+          if (isNaN(v) || v <= 0) {
+            mostrarToast("Informe um valor maior que zero.", "erro");
+            atualizarDashboard();
+            return;
+          }
+          if (v === p.valor) return;
+          const antigo = p.valor;
+          p.valor = v;
+          const salvo = await salvarDividaNoBanco(d);
+          if (!salvo) p.valor = antigo;
+          else mostrarToast(`Valor de ${mesCurto(p.vencimento)} atualizado`, "sucesso");
+          atualizarDashboard();
+        };
 
         window.pagarParcela = async (did, pid) => {
           const d = dividas.find((d) => d.id === did);
@@ -1520,6 +1612,13 @@
 
         function renderValorCard(d) {
           const ps = d.parcelas || [];
+          if (d.recorrente) {
+            const p = parcelaDoMes(d);
+            const doMes = (p?.vencimento || "").slice(0, 7) === mesAtualLocal();
+            return `<span class="valor-destaque">${formatarMoeda(p?.valor || d.valorTotal || 0)}</span>
+                                <span class="valor-rotulo">${doMes ? "este mês" : "próximo mês"}</span>
+                                <span class="valor-total-sec">base ${formatarMoeda(d.valorTotal || 0)}/mês</span>`;
+          }
           if (!d.parcelada || ps.length < 2) {
             return `<span class="valor-destaque">${formatarMoeda(d.valorTotal || 0)}</span>
                                 <span class="valor-rotulo">valor</span>`;
@@ -1540,14 +1639,23 @@
                                 <div class="parcela-descricao">
                                     <span class="parcela-status"><i data-lucide="${p.status === "pago" ? "check-circle" : "circle-dashed"}" class="icon icon-sm"></i></span>
                                     <span class="parcela-identificacao">
-                                      <strong>${escapeHtml(String(p.numero))}ª parcela</strong>
+                                      <strong>${d.recorrente ? escapeHtml(mesCurto(p.vencimento)) : escapeHtml(String(p.numero)) + "ª parcela"}</strong>
                                       <span class="parcela-vencimento">Vence em ${formatarData(p.vencimento)}</span>
                                     ${p.pagoEm ? `<span class="parcela-historico">Pago: ${formatarDataHora(p.pagoEm)}</span>` : ""}
                                     </span>
-                                    <strong class="parcela-valor">${formatarMoeda(p.valor || 0)}</strong>
+                                    ${
+                                      d.recorrente && p.status === "pendente"
+                                        ? `<input type="number" class="parcela-valor-input" step="0.01" min="0.01" inputmode="decimal"
+                                            value="${escapeHtml(String(p.valor ?? ""))}"
+                                            aria-label="Valor de ${escapeHtml(mesCurto(p.vencimento))}"
+                                            title="Ajuste o valor deste mês"
+                                            onclick="event.stopPropagation()"
+                                            onchange="window.alterarValorParcela(${jsArg(d.id)},${jsArg(p.id)},this.value)" />`
+                                        : `<strong class="parcela-valor">${formatarMoeda(p.valor || 0)}</strong>`
+                                    }
                                 </div>
                                 <button class="parcela-acao btn-sm ${p.status === "pendente" ? "btn-success" : "parcela-reabrir"}"
-    aria-label="${p.status === "pendente" ? "Pagar" : "Reabrir"} parcela ${escapeHtml(String(p.numero))}"
+    aria-label="${p.status === "pendente" ? "Pagar" : "Reabrir"} ${d.recorrente ? escapeHtml(mesCurto(p.vencimento)) : "parcela " + escapeHtml(String(p.numero))}"
     onclick="event.stopPropagation();window.pagarParcela(${jsArg(d.id)},${jsArg(p.id)})"
     >
     ${
@@ -1843,6 +1951,8 @@
             (a, b) => new Date(a.vencimento) - new Date(b.vencimento),
           );
 
+          const doMes = window.Regras.resumoDoMes(dividas, mesAtualLocal());
+
           document.getElementById("resumoCards").innerHTML = `
     <div class="card dashboard-kpi dashboard-kpi-total">
         <h3>
@@ -1872,12 +1982,19 @@
         </div>
     </div>
 
-    <div class="card dashboard-kpi dashboard-kpi-parcelas">
+    <div class="card dashboard-kpi dashboard-kpi-mes" id="kpiEsteMes">
         <h3>
-            <i data-lucide="layers" class="icon icon-sm"></i>
-            Parcelas
+            <i data-lucide="calendar" class="icon icon-sm"></i>
+            Este mês
         </h3>
-        <div class="valor">${qp} pend.</div>
+        <div class="valor">${formatarMoeda(doMes.total)}</div>
+        <small class="kpi-sub">${
+          doMes.total === 0
+            ? "nada para este mês"
+            : doMes.pendente > 0
+              ? `falta ${formatarMoeda(doMes.pendente)}`
+              : "tudo pago"
+        }</small>
     </div>
 `;
           renderResumoAnual();
@@ -2018,7 +2135,7 @@
                                   ${getCatBadge(d.categoria)}
                                 </div>
                                 <div class="divida-meta-linha">
-                                  <span class="divida-meta-texto">${pg}/${tot} pagas</span>
+                                  <span class="divida-meta-texto">${d.recorrente ? (d.terminaEm ? `Mensal até ${escapeHtml(mesCurto(d.terminaEm))}` : "Mensal") : `${pg}/${tot} pagas`}</span>
                                   ${textoVenc ? `<span class="divida-meta-sep">•</span><span class="divida-meta-texto">${textoVenc}</span>` : ""}
                                 </div>
                                 ${safeObs ? `<span class="observacao-texto">${safeObs}${obsSuffix}</span>` : ""}
@@ -2036,8 +2153,8 @@
 
                         <div class="parcelas-container" id="parcelas-${escapeHtml(d.id)}">
                                 <div class="parcelas-titulo">
-                                    <span>Parcelas</span>
-                                    <span>${pg}/${tot} pagas (${pr.toFixed(0)}%)</span>
+                                    <span>${d.recorrente ? "Meses" : "Parcelas"}</span>
+                                    <span>${d.recorrente ? `${pg}/${tot} meses pagos` : `${pg}/${tot} pagas (${pr.toFixed(0)}%)`}</span>
                                 </div>
                                 ${renderParcelasPorAno(d)}
 
@@ -2181,10 +2298,7 @@
 
         // Mês de referência da parcela: paga pelo mês do pagamento (ou vencimento
         // se faltar), pendente pelo vencimento.
-        const mesDaParcela = (p) => {
-          const base = p.status === "pago" ? (p.pagoEm || p.vencimento) : p.vencimento;
-          return base ? String(base).substring(0, 7) : null;
-        };
+        const mesDaParcela = window.Regras.mesDaParcela;
 
         const mesAtualISO = () => {
           const d = new Date();
@@ -2490,10 +2604,12 @@
             const pago =
               d.parcelas?.filter((p) => p.status === "pago").length || 0;
             const total = d.parcelas?.length || 0;
-            txt += `- ${d.nome} (${d.categoria}): ${formatarMoeda(d.valorTotal || 0)} - ${pago}/${total} pagas, ${pend} pendentes\n`;
+            txt += d.recorrente
+              ? `- ${d.nome} (${d.categoria}): recorrente, ${formatarMoeda(d.valorTotal || 0)}/mês${d.terminaEm ? " até " + mesCurto(d.terminaEm) : ""} - ${pend} mês(es) pendente(s)\n`
+              : `- ${d.nome} (${d.categoria}): ${formatarMoeda(d.valorTotal || 0)} - ${pago}/${total} pagas, ${pend} pendentes\n`;
             d.parcelas?.forEach((p) => {
               if (p.status === "pendente")
-                txt += `  • ${p.numero}ª parcela: ${formatarMoeda(p.valor || 0)} vence ${formatarData(p.vencimento)}\n`;
+                txt += `  • ${d.recorrente ? mesCurto(p.vencimento) : p.numero + "ª parcela"}: ${formatarMoeda(p.valor || 0)} vence ${formatarData(p.vencimento)}\n`;
             });
           });
           return txt;

@@ -478,7 +478,7 @@
           </select>
         </div>
         <div class="form-group" id="grupoValor">
-          <label for="valorTotal">Valor Total (R$)</label
+          <label for="valorTotal" id="labelValorTotal">Valor Total (R$)</label
           ><input
             type="number"
             id="valorTotal"
@@ -489,12 +489,23 @@
           />
           <span class="form-erro-texto" id="erroValorTotal">Informe um valor maior que zero.</span>
         </div>
-        <div class="form-group checkbox-group">
-          <input
-            type="checkbox"
-            id="parceladaCheck"
-            onchange="toggleParcelamento()"
-          /><label for="parceladaCheck">Parcelada</label>
+        <div class="form-group">
+          <label for="tipoDivida">Tipo</label
+          ><select id="tipoDivida" onchange="toggleParcelamento()">
+            <option value="unica">Única (paga uma vez)</option>
+            <option value="parcelada">Parcelada</option>
+            <option value="recorrente">Recorrente (todo mês)</option>
+          </select>
+          <!-- mantido para compatibilidade: espelha tipoDivida === "parcelada" -->
+          <input type="checkbox" id="parceladaCheck" hidden />
+        </div>
+        <div id="recorrenciaFields" style="display: none">
+          <div class="form-group" id="grupoTerminaEm">
+            <label for="terminaEm">Termina em (opcional)</label
+            ><input type="month" id="terminaEm" />
+            <span class="form-dica">Vazio = sem fim. Ex.: contrato de aluguel até dez/2027. O valor de cada mês pode ser ajustado na lista (luz, água).</span>
+            <span class="form-erro-texto">O fim não pode ser antes do 1º vencimento.</span>
+          </div>
         </div>
         <div id="parcelamentoFields" style="display: none">
           <div class="form-group" id="grupoParcelas">
@@ -781,6 +792,7 @@
       </nav>
 
       <!-- App JS -->
+      <script src="js/regras.js"></script>
       <script src="js/app.js"></script>
       <script src="js/assistente.js"></script>
       <script>
