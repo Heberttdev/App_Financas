@@ -1,0 +1,13 @@
+{
+  "name": "gerenciador-de-dividas-testes",
+  "private": true,
+  "description": "Testes automatizados do app web (web/). Nada aqui vai para o hosting nem para o APK.",
+  "scripts": {
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:unit": "node --test \"tests/unit/*.test.js\"",
+    "test:e2e": "firebase --config web/firebase.json emulators:exec --only auth,database,hosting \"npx playwright test\""
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
+  }
+}

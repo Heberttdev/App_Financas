@@ -14,6 +14,13 @@
         const auth = firebase.auth();
         const db = firebase.database();
 
+        // Testes locais (npm test): usa o Firebase Emulator, nunca os dados reais.
+        // Só vale em localhost; no hosting e no APK nada muda.
+        if (["localhost", "127.0.0.1"].includes(location.hostname)) {
+          auth.useEmulator("http://127.0.0.1:9099", { disableWarnings: true });
+          db.useEmulator("127.0.0.1", 9000);
+        }
+
         auth
           .getRedirectResult()
           .then((result) => {

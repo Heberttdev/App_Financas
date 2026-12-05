@@ -38,3 +38,10 @@ firebase-debug.log
 *.dex
 *.class
 app/release/
+
+# --- Testes (npm test) ---
+tests/.resultados/
+playwright-report/
+database-debug.log
+auth-debug.log
+hosting-debug.log
