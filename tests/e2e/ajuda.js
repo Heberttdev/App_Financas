@@ -45,6 +45,14 @@ async function lerDividas(uid) {
   return v ? Object.values(v) : [];
 }
 
+async function lerOrcamento(uid) {
+  return pedir(`${DB}/usuarios/${uid}/orcamento.json?ns=${NS}`);
+}
+
+async function gravarOrcamento(uid, orcamento) {
+  await pedir(`${DB}/usuarios/${uid}/orcamento.json?ns=${NS}`, { method: "PUT", body: JSON.stringify(orcamento) });
+}
+
 // Bloqueia qualquer chamada ao Firebase de produção: se o app escapar do
 // emulador, o teste falha em vez de mexer em dados reais.
 async function bloquearProducao(page) {
@@ -83,6 +91,8 @@ module.exports = {
   criarUsuario,
   gravarDividas,
   lerDividas,
+  lerOrcamento,
+  gravarOrcamento,
   bloquearProducao,
   entrar,
   dataLocal,

@@ -90,6 +90,138 @@
     return r;
   }
 
+  // "1 parcela", "2 parcelas", "0 parcelas"
+  function plural(n, um, varios) {
+    return `${n} ${n === 1 ? um : varios}`;
+  }
+
+  // Mês seguinte (AAAA-MM): "2026-12" vira "2027-01"
+  function mesSeguinte(mes) {
+    const [a, m] = String(mes).split("-").map(Number);
+    return m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, "0")}`;
+  }
+
+  function dataISO(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
+  // Nome do mês por extenso, minúsculo: "2026-12" vira "dezembro"
+  function nomeMes(mes) {
+    return MESES[Number(String(mes).split("-")[1]) - 1] || "";
+  }
+
+  const r2 = (v) => Math.round(v * 100) / 100;
+
+  // Números dos cards do Dashboard, cada um respondendo uma pergunta:
+  // mes: quanto ainda pago este mês (contas a pagar, próxima, atraso)
+  // proximo: quanto vem no mês que vem
+  // falta: quanto falta no total e quando acaba
+  // pago: quanto já paguei, sobre o total
+  function resumoDashboard(dividas, hoje = new Date()) {
+    const hojeISO = dataISO(hoje);
+    const mesAtual = hojeISO.slice(0, 7);
+    const mesProx = mesSeguinte(mesAtual);
+    const mes = { mes: mesAtual, ...resumoDoMes(dividas, mesAtual), contas: 0, aVencer: 0, proxima: null };
+    const proximo = { mes: mesProx, ...resumoDoMes(dividas, mesProx) };
+    const atraso = { qtd: 0, valor: 0 };
+    let falta = 0,
+      pago = 0,
+      ultimo = null;
+    (dividas || []).forEach((d) =>
+      (d.parcelas || []).forEach((p) => {
+        const v = p.valor || 0;
+        if (p.status === "pago") {
+          pago += v;
+          return;
+        }
+        if (p.status !== "pendente") return;
+        falta += v;
+        const venc = p.vencimento || "";
+        if (venc && (!ultimo || venc > ultimo)) ultimo = venc;
+        if (venc && venc < hojeISO) {
+          atraso.qtd++;
+          atraso.valor += v;
+        }
+        if (venc.slice(0, 7) === mesAtual) {
+          mes.contas++;
+          if (venc >= hojeISO) {
+            mes.aVencer += v;
+            if (!mes.proxima || venc < mes.proxima) mes.proxima = venc;
+          }
+        }
+      }),
+    );
+    atraso.valor = r2(atraso.valor);
+    mes.aVencer = r2(mes.aVencer);
+    falta = r2(falta);
+    pago = r2(pago);
+    const total = r2(falta + pago);
+    const pct = (v, t) => (t > 0 ? Math.floor((v / t) * 100) : 0);
+    mes.pct = pct(mes.pago, mes.total);
+    return {
+      mes,
+      proximo,
+      atraso,
+      falta: { valor: falta, ate: ultimo },
+      pago: { valor: pago, total, pct: pct(pago, total) },
+    };
+  }
+
+  // Nome para comparar: sem acento, minúsculo, sem espaço nas pontas
+  function normalizarNome(s) {
+    return String(s || "")
+      .trim()
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "");
+  }
+
+  // A dívida tem parcela (paga ou não) no mês AAAA-MM? Vale o mês de
+  // referência da parcela ou o mês do vencimento.
+  function temParcelaNoMes(d, mes) {
+    return (d.parcelas || []).some(
+      (p) =>
+        (p.status === "pago" || p.status === "pendente") &&
+        (mesDaParcela(p) === mes || String(p.vencimento || "").slice(0, 7) === mes),
+    );
+  }
+
+  // Dívida que já cobre esta despesa fixa no mês (por vínculo ou por nome).
+  // Só conta dívida com parcela naquele mês: quando ela acaba, a despesa volta
+  // a ser real. Sem isso, o mês em que a dívida termina conta tudo em dobro.
+  function dividaDaDespesa(despesa, dividas, mes) {
+    if (!despesa) return null;
+    const doMes = (dividas || []).filter((d) => temParcelaNoMes(d, mes));
+    if (despesa.dividaId) {
+      const porId = doMes.find((d) => d.id === despesa.dividaId);
+      if (porId) return porId;
+      // vinculada a outra dívida que não tem parcela neste mês: despesa real
+      if ((dividas || []).some((d) => d.id === despesa.dividaId)) return null;
+    }
+    const alvo = normalizarNome(despesa.nome);
+    if (!alvo) return null;
+    const exato = doMes.find((d) => normalizarNome(d.nome) === alvo);
+    if (exato) return exato;
+    if (alvo.length < 4) return null;
+    return (
+      doMes.find((d) => {
+        const n = normalizarNome(d.nome);
+        return n && n.length >= 4 && (n.includes(alvo) || alvo.includes(n));
+      }) || null
+    );
+  }
+
+  // Despesas fixas do mês, sem as que já entram como parcela de dívida.
+  function despesasDoMes(despesas, dividas, mes) {
+    const v = (despesas || []).reduce(
+      (s, d) => s + (dividaDaDespesa(d, dividas, mes) ? 0 : d.valor || 0),
+      0,
+    );
+    return r2(v);
+  }
+
   const Regras = {
     vencimentoRecorrente,
     qtdMesesRecorrente,
@@ -97,6 +229,14 @@
     mesCurto,
     mesDaParcela,
     resumoDoMes,
+    plural,
+    mesSeguinte,
+    nomeMes,
+    resumoDashboard,
+    normalizarNome,
+    temParcelaNoMes,
+    dividaDaDespesa,
+    despesasDoMes,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = Regras;
   else raiz.Regras = Regras;

@@ -1416,6 +1416,8 @@
         }
 
         // Toast com acao "Desfazer" reutilizavel (achados 03 e 28)
+        window.mostrarToast = mostrarToast;
+
         function mostrarToastDesfazer(mensagemHtml, aoDesfazer, ms = 5000) {
           const container = document.querySelector(".toast-container");
           if (!container) return;
@@ -1736,7 +1738,7 @@
               return `<div class="ano-resumo${atual ? " ano-atual" : ""}">
                 <div class="ano-resumo-cab">
                   <strong>${escapeHtml(ano)}${atual ? ' <span class="ano-tag">este ano</span>' : ""}</strong>
-                  <span>${r.qtd} parcela(s) · ${r.pend} pendente(s)</span>
+                  <span>${window.Regras.plural(r.qtd, "parcela", "parcelas")} · ${r.pend} a pagar</span>
                 </div>
                 <div class="ano-resumo-valores">
                   <span>Total <strong>${formatarMoeda(r.total)}</strong></span>
@@ -1748,6 +1750,77 @@
             })
             .join("");
         }
+
+        // Cards do Dashboard: cada um responde uma pergunta e leva a uma tela.
+        // r = Regras.resumoDashboard(dividas)
+        function montarCardsDashboard(r) {
+          const { plural, nomeMes } = window.Regras;
+          const { mes, proximo, atraso, falta, pago } = r;
+          const nomeAtual = nomeMes(mes.mes);
+          const nomeProx = nomeMes(proximo.mes);
+          const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+          const dia = (iso) => formatarData(iso).slice(0, 5);
+          const barraMes = mes.total > 0
+            ? `<div class="progresso-barra" role="progressbar" aria-label="Pago em ${nomeAtual}" aria-valuenow="${mes.pct}" aria-valuemin="0" aria-valuemax="100"><div class="progresso-preenchimento" style="width:${mes.pct}%"></div></div>
+        <small class="kpi-sub">${formatarMoeda(mes.pago)} de ${formatarMoeda(mes.total)} já pagos</small>`
+            : "";
+
+          let icone = "calendar", titulo, valor, sub, classe = "";
+          if (atraso.qtd > 0) {
+            icone = "alert-triangle";
+            titulo = "Atrasado";
+            valor = formatarMoeda(atraso.valor);
+            classe = " kpi-atrasado";
+            sub = `${plural(atraso.qtd, "conta vencida", "contas vencidas")}${mes.aVencer > 0 ? ` · mais ${formatarMoeda(mes.aVencer)} em ${nomeAtual}` : ""}`;
+          } else if (mes.total === 0) {
+            titulo = `Nada para pagar em ${nomeAtual}`;
+            valor = formatarMoeda(0);
+            sub = "nenhuma conta este mês";
+          } else if (mes.pendente === 0) {
+            icone = "check-circle";
+            titulo = `${cap(nomeAtual)} quitado`;
+            valor = formatarMoeda(mes.total);
+            classe = " kpi-quitado";
+            sub = `${plural(mes.qtd, "conta paga", "contas pagas")}`;
+          } else {
+            titulo = `Falta pagar em ${nomeAtual}`;
+            valor = formatarMoeda(mes.pendente);
+            sub = `${plural(mes.contas, "conta", "contas")}${mes.proxima ? ` · próxima em ${dia(mes.proxima)}` : ""}`;
+          }
+
+          return `
+    <button type="button" class="card dashboard-kpi dashboard-kpi-mes${classe}" id="kpiEsteMes" onclick="abrirRelatorioMes('${mes.mes}')">
+        <h3><i data-lucide="${icone}" class="icon icon-sm"></i> ${escapeHtml(titulo)}</h3>
+        <div class="valor">${valor}</div>
+        <small class="kpi-sub">${sub}</small>
+        ${barraMes}
+    </button>
+
+    <button type="button" class="card dashboard-kpi dashboard-kpi-proximo" id="kpiProximoMes" onclick="abrirRelatorioMes('${proximo.mes}')">
+        <h3><i data-lucide="calendar-plus" class="icon icon-sm"></i> ${cap(nomeProx)}</h3>
+        <div class="valor">${formatarMoeda(proximo.total)}</div>
+        <small class="kpi-sub">${proximo.qtd ? plural(proximo.qtd, "parcela", "parcelas") : "nada previsto"}</small>
+    </button>
+
+    <button type="button" class="card dashboard-kpi dashboard-kpi-falta" id="kpiFaltaTotal" onclick="navegar('dividas')">
+        <h3><i data-lucide="clock" class="icon icon-sm"></i> Falta no total</h3>
+        <div class="valor">${formatarMoeda(falta.valor)}</div>
+        <small class="kpi-sub">${falta.ate ? `até ${formatarData(falta.ate)}` : "nada a pagar"}</small>
+    </button>
+
+    <button type="button" class="card dashboard-kpi dashboard-kpi-pago" id="kpiJaPago" onclick="abrirRelatorioMes(null)">
+        <h3><i data-lucide="badge-check" class="icon icon-sm"></i> Já pago</h3>
+        <div class="valor">${formatarMoeda(pago.valor)}</div>
+        <small class="kpi-sub">${pago.pct}% de ${formatarMoeda(pago.total)}</small>
+    </button>
+`;
+        }
+
+        // Abre Relatórios num mês (AAAA-MM) ou em "Tudo" (null).
+        window.abrirRelatorioMes = (mes) => {
+          mesSelecionadoRelatorio = mes;
+          window.navegar("relatorios");
+        };
 
         function atualizarDashboard() {
           let vencidas = 0;
@@ -1855,7 +1928,7 @@
             <div class="card-alerta">
                 <h3><i data-lucide="flame" class="icon icon-sm"></i> Atenção</h3>
 
-                <p>${parcelasVencidas} parcela(s) vencida(s)</p>
+                <p>${window.Regras.plural(parcelasVencidas, "parcela vencida", "parcelas vencidas")}</p>
 
                 <p>
                     <strong>
@@ -1922,24 +1995,6 @@
             if (window.lucide) lucide.createIcons();
           }
 
-          const percentual = tg > 0 ? ((tpg / tg) * 100).toFixed(0) : 0;
-
-          const progBox = document.getElementById("proxProgresso");
-          if (progBox) {
-            progBox.innerHTML = (dividas || []).length
-              ? `
-        <div class="progresso-barra">
-            <div class="progresso-preenchimento" style="width:${percentual}%"></div>
-        </div>
-
-        <div class="prox-progresso-texto">
-            <span>${percentual}% do valor pago</span>
-            <span>falta ${formatarMoeda(tp)}</span>
-        </div>`
-              : "";
-            if (window.lucide) lucide.createIcons();
-          }
-
           const pendentes = [];
 
           dividas.forEach((d) => {
@@ -1958,52 +2013,9 @@
             (a, b) => new Date(a.vencimento) - new Date(b.vencimento),
           );
 
-          const doMes = window.Regras.resumoDoMes(dividas, mesAtualLocal());
-
-          document.getElementById("resumoCards").innerHTML = `
-    <div class="card dashboard-kpi dashboard-kpi-total">
-        <h3>
-            <i data-lucide="wallet" class="icon icon-sm"></i>
-            Total
-        </h3>
-        <div class="valor">${formatarMoeda(tg)}</div>
-    </div>
-
-    <div class="card dashboard-kpi dashboard-kpi-pendente">
-        <h3>
-            <i data-lucide="clock" class="icon icon-sm"></i>
-            Pendente
-        </h3>
-        <div class="valor" style="color:var(--danger)">
-            ${formatarMoeda(tp)}
-        </div>
-    </div>
-
-    <div class="card dashboard-kpi dashboard-kpi-pago">
-        <h3>
-            <i data-lucide="badge-check" class="icon icon-sm"></i>
-            Pago
-        </h3>
-        <div class="valor" style="color:var(--success)">
-            ${formatarMoeda(tpg)}
-        </div>
-    </div>
-
-    <div class="card dashboard-kpi dashboard-kpi-mes" id="kpiEsteMes">
-        <h3>
-            <i data-lucide="calendar" class="icon icon-sm"></i>
-            Este mês
-        </h3>
-        <div class="valor">${formatarMoeda(doMes.total)}</div>
-        <small class="kpi-sub">${
-          doMes.total === 0
-            ? "nada para este mês"
-            : doMes.pendente > 0
-              ? `falta ${formatarMoeda(doMes.pendente)}`
-              : "tudo pago"
-        }</small>
-    </div>
-`;
+          document.getElementById("resumoCards").innerHTML = montarCardsDashboard(
+            window.Regras.resumoDashboard(dividas),
+          );
           renderResumoAnual();
           if (window.lucide) lucide.createIcons();
 
@@ -2612,7 +2624,7 @@
               d.parcelas?.filter((p) => p.status === "pago").length || 0;
             const total = d.parcelas?.length || 0;
             txt += d.recorrente
-              ? `- ${d.nome} (${d.categoria}): recorrente, ${formatarMoeda(d.valorTotal || 0)}/mês${d.terminaEm ? " até " + mesCurto(d.terminaEm) : ""} - ${pend} mês(es) pendente(s)\n`
+              ? `- ${d.nome} (${d.categoria}): recorrente, ${formatarMoeda(d.valorTotal || 0)}/mês${d.terminaEm ? " até " + mesCurto(d.terminaEm) : ""} - ${window.Regras.plural(pend, "mês pendente", "meses pendentes")}\n`
               : `- ${d.nome} (${d.categoria}): ${formatarMoeda(d.valorTotal || 0)} - ${pago}/${total} pagas, ${pend} pendentes\n`;
             d.parcelas?.forEach((p) => {
               if (p.status === "pendente")

@@ -322,10 +322,6 @@
             <button class="btn-text" type="button" onclick="navegar('dividas')">Ver todas</button>
           </div>
 
-          <div class="prox-progresso" id="proxProgresso">
-            <div class="skeleton skeleton-line larga" style="height:8px;border-radius:10px;margin:4px 0 10px"></div>
-          </div>
-
           <div id="proximaContaCard">
             <div class="skeleton skeleton-line larga" style="height:48px;border-radius:12px;margin:8px 0 12px"></div>
           </div>
@@ -605,166 +601,117 @@
         </div>
 
         <div class="assistente-tabs" role="tablist" aria-label="Seções do Assistente">
-          <button class="assistente-tab ativo" id="tab-visao" role="tab" aria-selected="true" aria-controls="painel-visao" onclick="abrirTabAssistente('visao', this)">Visão Geral</button>
+          <button class="assistente-tab ativo" id="tab-visao" role="tab" aria-selected="true" aria-controls="painel-visao" onclick="abrirTabAssistente('visao', this)">Resumo</button>
           <button class="assistente-tab" id="tab-orcamento" role="tab" aria-selected="false" aria-controls="painel-orcamento" onclick="abrirTabAssistente('orcamento', this)">Orçamento</button>
-          <button class="assistente-tab" id="tab-simulacao" role="tab" aria-selected="false" aria-controls="painel-simulacao" onclick="abrirTabAssistente('simulacao', this)">Próximos meses</button>
-          <button class="assistente-tab" id="tab-chat" role="tab" aria-selected="false" aria-controls="painel-chat" onclick="abrirTabAssistente('chat', this)">Chat IA</button>
+          <button class="assistente-tab" id="tab-chat" role="tab" aria-selected="false" aria-controls="painel-chat" onclick="abrirTabAssistente('chat', this)">Chat</button>
         </div>
 
-        <!-- VISAO GERAL -->
+        <!-- RESUMO: uma caixa por pergunta -->
         <div class="assistente-painel ativo" id="painel-visao" role="tabpanel" aria-labelledby="tab-visao">
-          <!-- 1. Sobra do mes, em frase -->
+          <!-- 1. Quanto sobra este mês -->
           <div class="assistente-secao" id="visao-sobra">
             <div class="skeleton-card" style="height:120px"></div>
           </div>
 
-          <!-- 2. Quando as parcelas acabam -->
-          <div class="assistente-secao" id="visao-fim"></div>
+          <!-- 2. Próximos meses -->
+          <div class="assistente-secao">
+            <h3><i data-lucide="calendar-days" class="icon icon-sm"></i> Próximos meses</h3>
+            <div class="card assistente-caixa" id="visao-meses"></div>
+          </div>
 
-          <!-- 3. Um proximo passo -->
+          <!-- 3. Um próximo passo -->
           <div class="assistente-secao">
             <h3><i data-lucide="list-checks" class="icon icon-sm"></i> Próximo passo</h3>
             <div class="assistente-acoes" id="assistente-acoes"></div>
           </div>
 
-          <!-- 4. Gasto do dia, como apoio -->
-          <div id="visao-gastodia" style="margin-bottom:16px"></div>
-
-          <!-- 5. Reserva de emergencia -->
+          <!-- 4. Reserva, com o controle de quanto guardar -->
           <div class="assistente-secao">
             <h3><i data-lucide="shield" class="icon icon-sm"></i> Reserva de emergência</h3>
-            <div class="card" id="assistente-reserva"></div>
+            <div class="card assistente-caixa">
+              <div id="assistente-reserva"></div>
+              <div class="reserva-controle">
+                <label for="extraQuitacaoSlider">Guardar por mês <strong id="extraQuitacaoValor">R$ 0,00</strong></label>
+                <input type="range" id="extraQuitacaoSlider" min="0" max="2000" step="50" value="0"
+                  oninput="document.getElementById('extraQuitacaoValor').textContent=formatarMoeda(this.value);recalcularSimulacao(this.value)">
+                <div id="simulacao-extra" class="reserva-resultado"></div>
+              </div>
+            </div>
           </div>
-
-          <!-- 6. Ver as contas -->
-          <details class="assistente-detalhes">
-            <summary>Ver as contas</summary>
-          <div class="assistente-secao">
-            <div class="indicadores-grid" id="assistente-indicadores"></div>
-          </div>
-          <div class="assistente-secao">
-            <h3><i data-lucide="lightbulb" class="icon icon-sm"></i> Para você</h3>
-            <div class="insight-lista" id="assistente-insights"></div>
-          </div>
-          </details>
         </div>
 
         <!-- ORCAMENTO -->
         <div class="assistente-painel" id="painel-orcamento" role="tabpanel" aria-labelledby="tab-orcamento">
           <!-- Resumo que acompanha a rolagem e atualiza ao digitar -->
-          <div id="orcamento-resumo" style="position:sticky;top:0;z-index:4;background:var(--bg-card);border:1px solid var(--border-light);border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:13px"></div>
+          <div id="orcamento-resumo" class="orcamento-resumo"></div>
 
           <div class="assistente-secao">
             <h3><i data-lucide="wallet" class="icon icon-sm"></i> Renda</h3>
-            <div class="renda-form">
-              <div class="form-group" style="margin:0">
-                <label>Renda mensal (R$)</label>
+            <div class="card assistente-caixa orcamento-caixa">
+              <div class="orcamento-campo">
+                <label for="rendaMensal">Renda mensal</label>
                 <input type="number" inputmode="decimal" id="rendaMensal" placeholder="0,00" oninput="salvarOrcamento()">
+                <small class="campo-ajuda" id="rendaFormatada"></small>
               </div>
               <div id="rendas-extras-lista"></div>
-              <button class="btn-outline" style="font-size:13px;padding:8px" onclick="adicionarRendaExtra()">
+              <button class="btn-text btn-adicionar" type="button" onclick="adicionarRendaExtra()">
                 <i data-lucide="plus" class="icon icon-sm"></i> Renda extra
               </button>
             </div>
           </div>
 
           <div class="assistente-secao">
-            <h3><i data-lucide="receipt" class="icon icon-sm"></i> Despesas Fixas</h3>
-            <div id="despesas-lista"></div>
-            <button class="btn-outline" style="font-size:13px;padding:8px;margin-top:8px" onclick="adicionarDespesa()">
-              <i data-lucide="plus" class="icon icon-sm"></i> Despesa
-            </button>
+            <h3><i data-lucide="receipt" class="icon icon-sm"></i> Despesas fixas</h3>
+            <div class="card assistente-caixa orcamento-caixa">
+              <div id="despesas-lista"></div>
+              <button class="btn-text btn-adicionar" type="button" onclick="adicionarDespesa()">
+                <i data-lucide="plus" class="icon icon-sm"></i> Despesa
+              </button>
+            </div>
           </div>
 
           <div class="assistente-secao">
             <h3><i data-lucide="target" class="icon icon-sm"></i> Metas</h3>
-            <div class="renda-form">
-              <div class="form-group" style="margin:0">
-                <label>Meta de economia mensal (R$)</label>
-                <input type="number" inputmode="decimal" id="metaEconomia" placeholder="0,00" oninput="salvarOrcamento()">
-                <small class="campo-ajuda" id="metaSugestao"></small>
+            <div class="card assistente-caixa orcamento-caixa">
+              <div class="orcamento-linha">
+                <div class="orcamento-campo">
+                  <label for="metaEconomia">Meta mensal</label>
+                  <input type="number" inputmode="decimal" id="metaEconomia" placeholder="0,00" oninput="salvarOrcamento()">
+                </div>
+                <div class="orcamento-campo">
+                  <label for="metaReserva">Reserva desejada</label>
+                  <input type="number" inputmode="decimal" id="metaReserva" placeholder="0,00" oninput="salvarOrcamento()">
+                </div>
               </div>
-              <div class="form-group" style="margin:0">
-                <label>Reserva de emergência desejada (R$)</label>
-                <input type="number" inputmode="decimal" id="metaReserva" placeholder="0,00" oninput="salvarOrcamento()">
-              </div>
-              <div class="form-group" style="margin:0">
-                <label>Reserva atual acumulada (R$)</label>
+              <small class="campo-ajuda" id="metaSugestao"></small>
+              <div class="orcamento-campo">
+                <label for="reservaAtual">Reserva atual</label>
                 <input type="number" inputmode="decimal" id="reservaAtual" placeholder="0,00" oninput="salvarOrcamento()">
               </div>
             </div>
           </div>
         </div>
 
-        <!-- PROXIMOS MESES -->
-        <div class="assistente-painel" id="painel-simulacao" role="tabpanel" aria-labelledby="tab-simulacao">
-
-          <!-- Calendario mes a mes das parcelas + sobra -->
-          <div class="assistente-secao">
-            <h3><i data-lucide="calendar-days" class="icon icon-sm"></i> Mês a mês</h3>
-            <div id="simulacao-resultado">
-              <p style="color:var(--text-secondary);font-size:14px">Preencha o orçamento para ver os próximos meses.</p>
-            </div>
-          </div>
-
-          <!-- Quanto da para juntar -->
-          <div class="assistente-secao">
-            <h3><i data-lucide="trending-up" class="icon icon-sm"></i> Se guardar toda a sobra</h3>
-            <div style="background:var(--bg-card);border-radius:18px;border:1px solid var(--border-light);padding:15px;height:200px">
-              <canvas id="graficoProjecao"></canvas>
-            </div>
-          </div>
-
-          <!-- E se eu guardar mais -->
-          <div class="assistente-secao">
-            <h3><i data-lucide="piggy-bank" class="icon icon-sm"></i> E se eu guardar mais?</h3>
-            <div class="renda-form">
-              <div class="form-group" style="margin:0">
-                <label>Quanto guardar por mês (R$)</label>
-                <input type="range" id="extraQuitacaoSlider" min="0" max="2000" step="50" value="0"
-                  oninput="document.getElementById('extraQuitacaoValor').textContent=formatarMoeda(this.value);recalcularSimulacao(this.value)">
-                <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-secondary);margin-top:4px">
-                  <span>R$ 0</span>
-                  <strong id="extraQuitacaoValor" style="color:var(--primary)">R$ 0,00</strong>
-                  <span>R$ 2.000</span>
-                </div>
-              </div>
-            </div>
-            <div id="simulacao-extra" style="margin-top:12px"></div>
-          </div>
-
-          <!-- Suas dividas ativas -->
-          <div class="assistente-secao">
-            <h3><i data-lucide="list-ordered" class="icon icon-sm"></i> Suas dívidas</h3>
-            <div id="simulacao-ranking"></div>
-          </div>
-
-        </div>
-
-        <!-- IA CHAT -->
+        <!-- CHAT: só a conversa rola -->
         <div class="assistente-painel" id="painel-chat" role="tabpanel" aria-labelledby="tab-chat">
-          <div class="assistente-secao" style="margin-bottom: 8px">
-            <h3><i data-lucide="sparkles" class="icon icon-sm"></i> Consultoria com IA</h3>
+          <div class="chip-perguntas" id="chatPerguntas"></div>
 
-            <div class="chip-perguntas" id="chatPerguntas"></div>
-
-            <div class="assistente-chat" id="chatMensagens" role="log" aria-live="polite" aria-label="Conversa com o assistente" style="min-height: 160px; max-height: 380px; overflow-y: auto; padding: 10px 2px; display: flex; flex-direction: column; gap: 10px">
-              <div class="chat-mensagem assistente">
-                <div class="chat-avatar"><i data-lucide="bot" class="icon icon-sm"></i></div>
-                <div class="chat-balao" id="chatSaudacao">
-                  Oi! Já consigo ver suas parcelas e sua renda. Em que posso ajudar?
-                </div>
+          <div class="assistente-chat" id="chatMensagens" role="log" aria-live="polite" aria-label="Conversa com o assistente">
+            <div class="chat-mensagem assistente">
+              <div class="chat-avatar"><i data-lucide="bot" class="icon icon-sm"></i></div>
+              <div class="chat-balao" id="chatSaudacao">
+                Oi! Já consigo ver suas parcelas e sua renda. Em que posso ajudar?
               </div>
             </div>
-
-            <form class="chat-input-row" id="formChat" onsubmit="event.preventDefault(); window.enviarMensagemChat();" style="position: sticky; bottom: calc(var(--nav-h, 64px) + 8px); background: var(--bg-card); padding-top: 8px; margin-top: 12px; z-index: 5">
-              <input type="text" id="chatInput" placeholder="Pergunte algo sobre suas finanças..." aria-label="Mensagem para o assistente" autocomplete="off" />
-              <button type="submit" id="btnEnviarChat" aria-label="Enviar mensagem">
-                <i data-lucide="send" class="icon icon-sm"></i>
-              </button>
-            </form>
-            <small class="campo-ajuda" style="display:block;margin-top:6px">Seus valores são enviados para gerar a resposta. Não substitui um consultor.</small>
           </div>
+
+          <form class="chat-input-row" id="formChat" onsubmit="event.preventDefault(); window.enviarMensagemChat();">
+            <input type="text" id="chatInput" placeholder="Pergunte algo sobre suas finanças..." aria-label="Mensagem para o assistente" autocomplete="off" />
+            <button type="submit" id="btnEnviarChat" aria-label="Enviar mensagem">
+              <i data-lucide="send" class="icon icon-sm"></i>
+            </button>
+          </form>
+          <small class="campo-ajuda chat-aviso">Seus valores vão para a IA. Não substitui um consultor.</small>
         </div>
       </div>
 

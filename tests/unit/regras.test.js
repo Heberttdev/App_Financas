@@ -7,6 +7,12 @@ const {
   mesCurto,
   mesDaParcela,
   resumoDoMes,
+  plural,
+  mesSeguinte,
+  nomeMes,
+  resumoDashboard,
+  dividaDaDespesa,
+  despesasDoMes,
 } = require("../../web/js/regras.js");
 
 // "hoje" fixo: 10/12/2026 (mês que vem = jan/2027)
@@ -119,4 +125,97 @@ test("resumoDoMes soma só o mês pedido, separando pago e pendente", () => {
   assert.deepEqual(resumoDoMes(dividas, "2026-12"), { total: 0.3, pago: 0.1, pendente: 0.2, qtd: 2 });
   assert.deepEqual(resumoDoMes(dividas, "2026-11"), { total: 50, pago: 50, pendente: 0, qtd: 1 });
   assert.deepEqual(resumoDoMes([], "2026-12"), { total: 0, pago: 0, pendente: 0, qtd: 0 });
+});
+
+test("plural sem parênteses", () => {
+  assert.equal(plural(1, "parcela", "parcelas"), "1 parcela");
+  assert.equal(plural(2, "parcela", "parcelas"), "2 parcelas");
+  assert.equal(plural(0, "parcela", "parcelas"), "0 parcelas");
+});
+
+test("mês seguinte vira o ano e nome por extenso", () => {
+  assert.equal(mesSeguinte("2026-12"), "2027-01");
+  assert.equal(mesSeguinte("2026-03"), "2026-04");
+  assert.equal(nomeMes("2026-12"), "dezembro");
+  assert.equal(nomeMes("2027-03"), "março");
+});
+
+// hoje = 06/12/2026
+const DIA6 = new Date(2026, 11, 6);
+const par = (vencimento, valor, status = "pendente", pagoEm = null) => ({ vencimento, valor, status, pagoEm });
+
+test("dashboard: falta no mês, próxima conta, mês que vem, total e pago", () => {
+  const dividas = [
+    { parcelas: [par("2026-12-02", 100, "pago", "2026-12-02"), par("2026-12-08", 59.97), par("2027-01-08", 59.97)] },
+    { parcelas: [par("2026-12-10", 30), par("2027-01-10", 30), par("2027-04-10", 30)] },
+    { parcelas: [par("2026-11-10", 200, "pago", "2026-11-09")] },
+  ];
+  const r = resumoDashboard(dividas, DIA6);
+  assert.equal(r.mes.mes, "2026-12");
+  assert.equal(r.mes.pendente, 89.97);
+  assert.equal(r.mes.pago, 100);
+  assert.equal(r.mes.total, 189.97);
+  assert.equal(r.mes.contas, 2);
+  assert.equal(r.mes.proxima, "2026-12-08");
+  assert.equal(r.mes.pct, 52);
+  assert.equal(r.proximo.mes, "2027-01");
+  assert.equal(r.proximo.total, 89.97);
+  assert.equal(r.proximo.qtd, 2);
+  assert.deepEqual(r.atraso, { qtd: 0, valor: 0 });
+  assert.deepEqual(r.falta, { valor: 209.94, ate: "2027-04-10" });
+  assert.deepEqual(r.pago, { valor: 300, total: 509.94, pct: 58 });
+});
+
+test("dashboard: atraso conta pendentes vencidas antes de hoje, de qualquer mês", () => {
+  const dividas = [
+    { parcelas: [par("2026-11-20", 50), par("2026-12-03", 25), par("2026-12-06", 10)] },
+  ];
+  const r = resumoDashboard(dividas, DIA6);
+  assert.deepEqual(r.atraso, { qtd: 2, valor: 75 });
+  assert.equal(r.mes.aVencer, 10); // vence hoje: ainda não está atrasada
+  assert.equal(r.mes.proxima, "2026-12-06");
+});
+
+test("dashboard: porcentagem não arredonda para 100% antes de quitar", () => {
+  const dividas = [{ parcelas: [par("2026-12-01", 999.5, "pago", "2026-12-01"), par("2026-12-20", 0.5)] }];
+  const r = resumoDashboard(dividas, DIA6);
+  assert.equal(r.mes.pct, 99);
+  assert.equal(r.pago.pct, 99);
+});
+
+test("dashboard: sem dívidas", () => {
+  const r = resumoDashboard([], DIA6);
+  assert.equal(r.mes.total, 0);
+  assert.equal(r.falta.ate, null);
+  assert.equal(r.pago.pct, 0);
+});
+
+// Caso real de 06/12/2026: dívidas pagas em dezembro que acabam no mês
+const divEscola = { id: "esc", nome: "Escola de Anthony", parcelas: [par("2026-12-05", 520, "pago", "2026-12-05")] };
+const divAluguel = { id: "alu", nome: "Aluguel", parcelas: [par("2026-12-05", 200, "pago", "2026-12-04")] };
+const divCartao = { id: "car", nome: "Cartão", parcelas: [par("2026-12-08", 59.97), par("2027-01-08", 59.97)] };
+const despesas = [
+  { nome: "Escola", valor: 520 },
+  { nome: "Aluguel", valor: 200, dividaId: "alu" },
+  { nome: "Mercado", valor: 300 },
+];
+
+test("despesa não conta em dobro no mês em que a dívida termina, mesmo paga", () => {
+  const dividas = [divEscola, divAluguel, divCartao];
+  assert.equal(dividaDaDespesa(despesas[0], dividas, "2026-12")?.id, "esc"); // por nome
+  assert.equal(dividaDaDespesa(despesas[1], dividas, "2026-12")?.id, "alu"); // por vínculo
+  assert.equal(dividaDaDespesa(despesas[2], dividas, "2026-12"), null);
+  assert.equal(despesasDoMes(despesas, dividas, "2026-12"), 300);
+});
+
+test("depois que a dívida acaba, a despesa fixa volta a contar", () => {
+  const dividas = [divEscola, divAluguel, divCartao];
+  assert.equal(dividaDaDespesa(despesas[0], dividas, "2027-01"), null);
+  assert.equal(dividaDaDespesa(despesas[1], dividas, "2027-01"), null);
+  assert.equal(despesasDoMes(despesas, dividas, "2027-01"), 1020);
+});
+
+test("parcela paga antes do mês do vencimento ainda cobre a despesa daquele mês", () => {
+  const luz = { id: "luz", nome: "Luz", parcelas: [par("2026-12-10", 25, "pago", "2026-11-28")] };
+  assert.equal(dividaDaDespesa({ nome: "Luz", valor: 26 }, [luz], "2026-12")?.id, "luz");
 });

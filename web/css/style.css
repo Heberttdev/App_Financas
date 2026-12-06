@@ -3833,3 +3833,418 @@ input[type="range"]::-webkit-slider-thumb {
   font-weight: 700;
   text-align: right;
 }
+
+/* ============================================
+   DASHBOARD — cards que respondem perguntas
+   1º card largo (este mês); três menores embaixo.
+   ============================================ */
+.resumo-cards {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.resumo-cards .dashboard-kpi {
+  display: block;
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.resumo-cards .dashboard-kpi:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.resumo-cards .dashboard-kpi-mes {
+  grid-column: 1 / -1;
+  padding: 16px;
+}
+
+.resumo-cards .dashboard-kpi-mes .valor {
+  font-size: 28px;
+}
+
+.resumo-cards .dashboard-kpi-mes .kpi-sub {
+  font-size: 13px;
+}
+
+.resumo-cards .dashboard-kpi-mes .progresso-barra {
+  margin-top: 12px;
+}
+
+.resumo-cards .dashboard-kpi:not(.dashboard-kpi-mes) {
+  padding: 12px 8px;
+}
+
+.resumo-cards .dashboard-kpi:not(.dashboard-kpi-mes) .valor {
+  font-size: clamp(13px, 3.4vw, 18px);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.resumo-cards .dashboard-kpi:not(.dashboard-kpi-mes) h3 {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Celular: sem ícone nos cards pequenos, para o título caber inteiro */
+@media (max-width: 480px) {
+  .resumo-cards .dashboard-kpi:not(.dashboard-kpi-mes) h3 .icon {
+    display: none;
+  }
+}
+
+.resumo-cards .dashboard-kpi .kpi-sub {
+  font-size: 12px;
+}
+
+/* Cor só com significado: vermelho com atraso, verde no que já foi pago */
+.dashboard-kpi-mes.kpi-atrasado {
+  border-color: color-mix(in srgb, var(--danger) 35%, var(--border-light)) !important;
+}
+
+.dashboard-kpi-mes.kpi-atrasado .valor,
+.dashboard-kpi-mes.kpi-atrasado h3 {
+  color: var(--danger);
+}
+
+.dashboard-kpi-mes.kpi-quitado h3 {
+  color: var(--success);
+}
+
+/* Resumo por ano: a linha de contagem quebra em vez de cortar */
+.ano-resumo-cab {
+  flex-wrap: wrap;
+}
+
+.resumo-cards > .skeleton-resumo-cards {
+  grid-column: 1 / -1;
+}
+
+/* ============================================
+   ASSISTENTE — versão enxuta
+   Uma caixa por bloco; três tamanhos de texto (24 / 14 / 12 px);
+   títulos em caixa normal; cor só com sentido.
+   ============================================ */
+.assistente-tab {
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+.assistente-secao h3 {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+
+.assistente-caixa {
+  padding: 16px;
+}
+
+.assistente-caixa .card,
+.assistente-caixa .renda-form {
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  background: transparent;
+}
+
+.assistente-titulo,
+.assistente-texto {
+  font-size: 14px;
+  color: var(--text);
+}
+
+.assistente-titulo {
+  font-weight: 700;
+}
+
+.assistente-numero {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--text);
+  margin: 2px 0 6px;
+}
+
+.assistente-apoio {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-top: 4px;
+}
+
+.assistente-apoio b {
+  color: var(--text);
+}
+
+.assistente-numero.negativo,
+.mes-sobra.negativo {
+  color: var(--danger);
+}
+
+.barra-sobra {
+  height: 8px;
+  margin: 12px 0 4px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--primary) 18%, transparent);
+}
+
+.barra-sobra-gasto {
+  height: 100%;
+  background: var(--primary);
+}
+
+.mes-linha {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.mes-linha:first-child {
+  padding-top: 0;
+}
+
+.mes-nome {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  text-transform: capitalize;
+}
+
+.mes-sobra {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.mes-rodape {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.mes-rodape .assistente-apoio {
+  margin-top: 0;
+}
+
+.meta-atingida {
+  color: var(--success);
+  font-weight: 600;
+}
+
+.assistente-caixa .progresso-barra {
+  margin-top: 10px;
+}
+
+.reserva-controle {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-light);
+}
+
+.reserva-controle label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+
+.reserva-controle input[type="range"] {
+  width: 100%;
+}
+
+.reserva-resultado {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-top: 6px;
+}
+
+.reserva-resultado b {
+  color: var(--text);
+}
+
+/* Orçamento */
+.orcamento-resumo {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  font-size: 12px;
+}
+
+.orcamento-caixa {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.orcamento-linha {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.orcamento-campo label {
+  display: block;
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+.orcamento-campo input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--input-bg);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.btn-adicionar {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+  font-size: 14px;
+}
+
+.despesa-item {
+  font-size: 14px;
+}
+
+.despesa-cat {
+  font-size: 12px;
+}
+
+.despesa-valor {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.despesa-remover {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+.despesa-remover .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.despesa-remover:hover {
+  color: var(--danger);
+}
+
+/* Chat: a página não rola; só a conversa rola e o campo fica sempre à vista */
+body:has(#assistenteScreen.assistente-modo-chat.active) {
+  padding-bottom: 0;
+}
+
+.app-container:has(#assistenteScreen.assistente-modo-chat.active) {
+  min-height: 0;
+}
+
+#assistenteScreen.assistente-modo-chat.active {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  height: calc(100dvh - var(--nav-h) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  min-height: 0;
+  padding-bottom: 8px;
+  overflow: hidden;
+}
+
+#assistenteScreen.assistente-modo-chat .header,
+#assistenteScreen.assistente-modo-chat .assistente-tabs {
+  flex-shrink: 0;
+}
+
+#assistenteScreen.assistente-modo-chat #painel-chat.ativo {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+#chatMensagens {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 10px 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+#chatMensagens::-webkit-scrollbar {
+  width: 4px;
+}
+
+#chatMensagens::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 4px;
+}
+
+.chip-perguntas {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  flex-shrink: 0;
+  margin-bottom: 8px;
+  scrollbar-width: none;
+}
+
+.chip-perguntas::-webkit-scrollbar {
+  display: none;
+}
+
+.chip-perguntas .chip {
+  flex-shrink: 0;
+}
+
+#formChat.chat-input-row {
+  position: static;
+  flex-shrink: 0;
+  margin-top: 8px;
+}
+
+.chat-aviso {
+  display: block;
+  flex-shrink: 0;
+  margin-top: 4px;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#rendas-extras-lista:empty {
+  display: none;
+}

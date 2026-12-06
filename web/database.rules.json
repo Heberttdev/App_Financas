@@ -13,7 +13,7 @@
           }
         },
         "orcamento": {
-          ".validate": "newData.hasChildren(['rendaMensal', 'rendasExtras', 'despesas', 'metaEconomia', 'metaReserva', 'reservaAtual']) && newData.child('rendaMensal').isNumber() && newData.child('metaEconomia').isNumber() && newData.child('metaReserva').isNumber() && newData.child('reservaAtual').isNumber()"
+          ".validate": "newData.hasChildren(['rendaMensal', 'metaEconomia', 'metaReserva', 'reservaAtual']) && newData.child('rendaMensal').isNumber() && newData.child('metaEconomia').isNumber() && newData.child('metaReserva').isNumber() && newData.child('reservaAtual').isNumber()"
         }
       }
     }

@@ -147,7 +147,7 @@ test("única continua funcionando (regressão)", async ({ page }) => {
   expect(d.parcelas[0].valor).toBe(850);
 });
 
-test("card 'Este mês' do dashboard mostra o total do mês atual e quanto falta", async ({ page }) => {
+test("card do mês mostra quanto falta pagar e vira quitado quando tudo é pago", async ({ page }) => {
   const hoje = dataLocal(0, 10);
   await gravarDividas(usuario.uid, [
     {
@@ -170,9 +170,10 @@ test("card 'Este mês' do dashboard mostra o total do mês atual e quanto falta"
 
   await entrar(page, usuario);
   const card = page.locator("#kpiEsteMes");
-  // este mês: luz 150 (pendente) + celular 100 (pago hoje) = 250; falta 150
-  await expect(card.locator(".valor")).toHaveText(/R\$\s*250,00/);
-  await expect(card.locator(".kpi-sub")).toHaveText(/falta R\$\s*150,00/);
+  // este mês: luz 150 (pendente) + celular 100 (pago hoje) = 250; o número grande é o que falta
+  // (depois do dia 10 a luz está atrasada; o valor é o mesmo)
+  await expect(card.locator(".valor")).toHaveText(/R\$\s*150,00/);
+  await expect(card).toContainText(/R\$\s*100,00 de R\$\s*250,00 já pagos/);
   await expect(page.locator("#resumoCards")).not.toContainText("pend.");
 
   // paga a luz pela lista: card passa a "tudo pago"
@@ -181,6 +182,73 @@ test("card 'Este mês' do dashboard mostra o total do mês atual e quanto falta"
   await luz.locator(".divida-cabecalho").click();
   await luz.locator(".parcela-linha").first().locator(".parcela-acao").click();
   await page.click('.nav-item[data-tela="dashboard"]');
+  await expect(card).toHaveClass(/kpi-quitado/);
+  await expect(card).toContainText("quitado");
   await expect(card.locator(".valor")).toHaveText(/R\$\s*250,00/);
-  await expect(card.locator(".kpi-sub")).toHaveText("tudo pago");
+});
+
+test("dashboard: cards respondem o mês, o próximo, o que falta e o pago", async ({ page }) => {
+  const hoje = new Date();
+  const amanha = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + 1);
+  // se hoje é o último dia do mês, "amanhã" cai no mês seguinte; usa hoje
+  const venceEsteMes = amanha.getMonth() === hoje.getMonth() ? amanha : hoje;
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const dia = iso(venceEsteMes);
+  const pagoHoje = iso(hoje);
+  await gravarDividas(usuario.uid, [
+    {
+      id: "cartao1",
+      nome: "Cartão",
+      categoria: "cartao",
+      valorTotal: 300,
+      parcelada: true,
+      numParcelas: 3,
+      parcelas: [
+        { id: "c1", numero: 1, vencimento: pagoHoje, valor: 100, status: "pago", pagoEm: pagoHoje },
+        { id: "c2", numero: 2, vencimento: dia, valor: 60, status: "pendente", pagoEm: null },
+        { id: "c3", numero: 3, vencimento: dataLocal(1, 10), valor: 140, status: "pendente", pagoEm: null },
+      ],
+    },
+  ]);
+
+  await entrar(page, usuario);
+  const mes = page.locator("#kpiEsteMes");
+  await expect(mes).toContainText("Falta pagar em");
+  await expect(mes.locator(".valor")).toHaveText("R$ 60,00");
+  await expect(mes).toContainText("1 conta · próxima em");
+  await expect(mes).toContainText("R$ 100,00 de R$ 160,00 já pagos");
+  await expect(page.locator("#kpiProximoMes .valor")).toHaveText("R$ 140,00");
+  await expect(page.locator("#kpiProximoMes")).toContainText("1 parcela");
+  await expect(page.locator("#kpiFaltaTotal .valor")).toHaveText("R$ 200,00");
+  await expect(page.locator("#kpiFaltaTotal")).toContainText("até " + dataLocal(1, 10).split("-").reverse().join("/"));
+  await expect(page.locator("#kpiJaPago")).toContainText("33% de R$ 300,00");
+  // sem atraso: nada em vermelho, e o Total saiu
+  await expect(mes).not.toHaveClass(/kpi-atrasado/);
+  await expect(page.locator("#resumoCards")).not.toContainText("Total");
+  await expect(page.locator("#resumoAnual")).not.toContainText("(s)");
+
+  // tocar no card do mês abre Relatórios nesse mês
+  await mes.click();
+  await expect(page.locator("#relatoriosScreen")).toHaveClass(/active/);
+  await expect(page.locator("#mesLabel")).not.toHaveText("Tudo");
+});
+
+test("dashboard: parcela vencida deixa o card do mês em Atrasado", async ({ page }) => {
+  await gravarDividas(usuario.uid, [
+    {
+      id: "luz1",
+      nome: "Luz",
+      categoria: "moradia",
+      valorTotal: 75,
+      parcelada: false,
+      numParcelas: 1,
+      parcelas: [{ id: "l1", numero: 1, vencimento: dataLocal(-1, 5), valor: 75, status: "pendente", pagoEm: null }],
+    },
+  ]);
+  await entrar(page, usuario);
+  const mes = page.locator("#kpiEsteMes");
+  await expect(mes).toHaveClass(/kpi-atrasado/);
+  await expect(mes).toContainText("Atrasado");
+  await expect(mes.locator(".valor")).toHaveText("R$ 75,00");
+  await expect(mes).toContainText("1 conta vencida");
 });

@@ -21,16 +21,14 @@
     reservaAtual: 0,
   };
 
-  let graficoProjecaoInstance = null;
 
   let debounceSalvarTimer = null;
   function debounceSalvar() {
     clearTimeout(debounceSalvarTimer);
-    debounceSalvarTimer = setTimeout(() => {
-      persistirOrcamento();
+    debounceSalvarTimer = setTimeout(async () => {
       renderTudo();
       renderOrcamentoUI();
-      mostrarToastSalvo();
+      if (await persistirOrcamento()) mostrarToastSalvo();
     }, 800);
   }
 
@@ -70,13 +68,22 @@
     renderOrcamentoUI();
   }
 
+  // Grava o orçamento. Listas vazias não existem no banco (o Firebase não guarda
+  // array vazio). Devolve true se gravou; se falhar, avisa em vez de fingir que salvou.
   async function persistirOrcamento() {
     const _cu2 = window.getCurrentUser && window.getCurrentUser();
-    if (!_cu2) return;
-    await firebase
-      .database()
-      .ref("usuarios/" + _cu2.uid + "/orcamento")
-      .set(orcamento);
+    if (!_cu2) return false;
+    try {
+      await firebase
+        .database()
+        .ref("usuarios/" + _cu2.uid + "/orcamento")
+        .set(orcamento);
+      return true;
+    } catch (e) {
+      console.error("Erro ao salvar orçamento:", e);
+      if (window.mostrarToast) window.mostrarToast("Não foi possível salvar. Tente de novo.", "erro");
+      return false;
+    }
   }
 
   // ─── Calculos ──────────────────────────────────────────────────────────────
@@ -89,15 +96,6 @@
     return (orcamento.rendaMensal || 0) + extras;
   }
 
-  // achado 02: normaliza nome para comparar (sem acento, minusculo, sem espaco extra)
-  function normalizarNome(s) {
-    return String(s || "")
-      .trim()
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "");
-  }
-
   // dividas ativas = tem ao menos uma parcela pendente
   function dividasAtivas() {
     const _d = window.getDividas ? window.getDividas() : [];
@@ -106,38 +104,30 @@
     );
   }
 
-  // despesa fixa que ja esta cadastrada como divida ativa (por vinculo ou por nome)
-  function dividaVinculadaDespesa(despesa) {
-    if (!despesa) return null;
-    const ativas = dividasAtivas();
-    if (despesa.dividaId) {
-      const porId = ativas.find((d) => d.id === despesa.dividaId);
-      if (porId) return porId;
-    }
-    const alvo = normalizarNome(despesa.nome);
-    if (!alvo) return null;
-    // 1) nome igual; 2) um nome contido no outro ("Escola" em "Escola de Anthony")
-    const exato = ativas.find((d) => normalizarNome(d.nome) === alvo);
-    if (exato) return exato;
-    if (alvo.length < 4) return null;
-    return (
-      ativas.find((d) => {
-        const n = normalizarNome(d.nome);
-        return n && n.length >= 4 && (n.includes(alvo) || alvo.includes(n));
-      }) || null
-    );
+  function chaveMes(ano, mes) {
+    return `${ano}-${String(mes + 1).padStart(2, "0")}`;
   }
 
-  function despesaDuplicada(despesa) {
-    return !!dividaVinculadaDespesa(despesa);
+  function mesAtualChave() {
+    const h = new Date();
+    return chaveMes(h.getFullYear(), h.getMonth());
   }
 
-  function totalDespesasFixas() {
-    // exclui despesas que ja contam como divida ativa, para nao somar duas vezes
-    return (orcamento.despesas || []).reduce(
-      (s, d) => s + (despesaDuplicada(d) ? 0 : d.valor || 0),
-      0,
-    );
+  // dívida que já cobre a despesa fixa no mês (AAAA-MM; padrão: mês atual).
+  // Regra em Regras.dividaDaDespesa: só vale dívida com parcela naquele mês.
+  function dividaVinculadaDespesa(despesa, mes = mesAtualChave()) {
+    const _d = window.getDividas ? window.getDividas() : [];
+    return window.Regras.dividaDaDespesa(despesa, _d, mes);
+  }
+
+  function despesaDuplicada(despesa, mes) {
+    return !!dividaVinculadaDespesa(despesa, mes);
+  }
+
+  // despesas fixas do mês, sem as que já entram como parcela
+  function totalDespesasFixas(mes = mesAtualChave()) {
+    const _d = window.getDividas ? window.getDividas() : [];
+    return window.Regras.despesasDoMes(orcamento.despesas, _d, mes);
   }
 
   function totalDividasPendentes() {
@@ -222,7 +212,7 @@
 
   // sobra real de um mes especifico = renda - despesas fixas - parcelas do mes - meta
   function sobraDoMes(ano, mes) {
-    return totalRenda() - totalDespesasFixas() - parcelasDoMes(ano, mes) - (orcamento.metaEconomia || 0);
+    return totalRenda() - totalDespesasFixas(chaveMes(ano, mes)) - parcelasDoMes(ano, mes) - (orcamento.metaEconomia || 0);
   }
 
   // lista dos proximos meses ate a ultima parcela (+ 1 mes de folga)
@@ -241,7 +231,7 @@
       meses.push({
         data: new Date(ano, mes, 1),
         parcelas: parcelasDoMes(ano, mes),
-        sobra: totalRenda() - totalDespesasFixas() - parcelasDoMes(ano, mes),
+        sobra: totalRenda() - totalDespesasFixas(chaveMes(ano, mes)) - parcelasDoMes(ano, mes),
       });
       cur.setMonth(cur.getMonth() + 1);
       guard++;
@@ -249,28 +239,13 @@
     return meses;
   }
 
-  // projecao de quanto da para juntar nos proximos N meses, usando a sobra real de cada mes
-  function projecao(meses = 6) {
-    const hoje = new Date();
-    const resultado = [];
-    let saldoAcumulado = orcamento.reservaAtual || 0;
-    for (let i = 0; i < meses; i++) {
-      const d = new Date(hoje.getFullYear(), hoje.getMonth() + i, 1);
-      const label = d.toLocaleDateString("pt-BR", { month: "short", year: "2-digit" });
-      const sobra = sobraDoMes(d.getFullYear(), d.getMonth());
-      saldoAcumulado += Math.max(0, sobra);
-      resultado.push({ label, valor: saldoAcumulado, sobra });
-    }
-    return resultado;
-  }
-
-  // ─── Visao Geral (resumo em frases) ──────────────────────────────────────────
+  // ─── Resumo: uma caixa por pergunta ─────────────────────────────────────────
 
   function nomeMes(d) {
     return d.toLocaleDateString("pt-BR", { month: "long" });
   }
 
-  // 1. Sobra do mes, em frase, com barra mostrando de onde vem
+  // 1. Quanto sobra este mês: um número, uma frase e uma barra de 2 cores
   function renderSobraMes() {
     const el = document.getElementById("visao-sobra");
     if (!el) return;
@@ -284,147 +259,69 @@
 
     if (renda <= 0) {
       el.innerHTML = `
-        <div class="card" style="padding:16px">
-          <div style="font-size:16px;font-weight:700;margin-bottom:4px">Vamos começar pela sua renda</div>
-          <div style="font-size:13px;color:var(--text-secondary)">Informe sua renda mensal na aba Orçamento para ver quanto sobra.</div>
+        <div class="card assistente-caixa">
+          <div class="assistente-titulo">Vamos começar pela sua renda</div>
+          <div class="assistente-apoio">Informe sua renda mensal na aba Orçamento para ver quanto sobra.</div>
         </div>`;
       return;
     }
 
-    const cor = sobra >= 0 ? "var(--success)" : "var(--danger)";
-    const seg = (v, c) =>
-      v > 0 ? `<div style="width:${(v / renda) * 100}%;background:${c};height:100%"></div>` : "";
+    const comprometido = Math.min(100, ((desp + parc + Math.max(0, meta)) / renda) * 100);
+    const moeda0 = (v) => "R$ " + Math.round(v).toLocaleString("pt-BR");
+    const partes = [`Renda ${moeda0(renda)}`];
+    if (parc > 0) partes.push(`parcelas ${moeda0(parc)}`);
+    if (desp > 0) partes.push(`despesas ${moeda0(desp)}`);
+    if (meta > 0) partes.push(`meta ${moeda0(meta)}`);
+    const dia = gastoHoje();
 
     el.innerHTML = `
-      <div class="card" style="padding:16px">
-        <div style="font-size:14px;color:var(--text-secondary)">Em ${mes} ${sobra >= 0 ? "sobram" : "faltam"}</div>
-        <div style="font-size:28px;font-weight:800;color:${cor};line-height:1.1;margin:2px 0 12px">${formatarMoeda(Math.abs(sobra))}</div>
-        <div style="display:flex;height:10px;border-radius:6px;overflow:hidden;background:var(--border-light)">
-          ${seg(parc, "var(--danger)")}
-          ${seg(desp, "var(--warning)")}
-          ${seg(Math.max(0, meta), "var(--primary)")}
-          ${seg(Math.max(0, livre), "var(--success)")}
+      <div class="card assistente-caixa" id="sobraMesCard">
+        <div class="assistente-texto">Em ${mes} ${sobra >= 0 ? "sobram" : "faltam"}</div>
+        <div class="assistente-numero${sobra < 0 ? " negativo" : ""}">${formatarMoeda(Math.abs(sobra))}</div>
+        <div class="assistente-apoio">${partes.join(" − ")} = <b>${formatarMoeda(livre)}</b> livre</div>
+        <div class="barra-sobra" role="img" aria-label="${Math.round(comprometido)}% da renda comprometida">
+          <div class="barra-sobra-gasto" style="width:${comprometido}%"></div>
         </div>
-        <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:10px;font-size:12px;color:var(--text-secondary)">
-          <span><b style="color:var(--text)">${formatarMoeda(renda)}</b> renda</span>
-          ${parc > 0 ? `<span style="color:var(--danger)">− ${formatarMoeda(parc)} parcelas</span>` : ""}
-          ${desp > 0 ? `<span style="color:var(--warning)">− ${formatarMoeda(desp)} despesas</span>` : ""}
-          ${meta > 0 ? `<span style="color:var(--primary)">− ${formatarMoeda(meta)} meta</span>` : ""}
-          <span style="color:var(--success)">= ${formatarMoeda(livre)} livre</span>
-        </div>
+        ${dia > 0 ? `<div class="assistente-apoio">Até <b>${formatarMoeda(dia)}</b> por dia sem mexer na meta</div>` : ""}
       </div>`;
   }
 
-  // 2. Quando as parcelas acabam + linha dos proximos meses
-  function renderFimParcelas() {
-    const el = document.getElementById("visao-fim");
+  // 2. Próximos meses: sobra de cada mês, 3 de início e "Ver todos"
+  let mesesExpandidos = false;
+  window.alternarMesesAssistente = () => {
+    mesesExpandidos = !mesesExpandidos;
+    renderProximosMeses();
+  };
+
+  function renderProximosMeses() {
+    const el = document.getElementById("visao-meses");
     if (!el) return;
+    if (totalRenda() <= 0) {
+      el.innerHTML = `<div class="assistente-apoio">Informe sua renda na aba Orçamento para ver os próximos meses.</div>`;
+      return;
+    }
+    const meses = calendarioProximosMeses();
+    const visiveis = mesesExpandidos ? meses : meses.slice(0, 3);
+    const anoAtual = new Date().getFullYear();
     const fim = ultimaParcelaPendente();
-    if (!fim) { el.innerHTML = ""; return; }
-
-    const todosMeses = calendarioProximosMeses().filter((m) => m.parcelas > 0);
-    const meses = todosMeses.slice(0, 3);
-    const restantes = todosMeses.length - meses.length;
-    const linha = meses
-      .map(
-        (m) => `
-      <div style="flex:1;min-width:0;text-align:center;padding:8px 4px;background:var(--bg-card);border:1px solid var(--border-light);border-radius:10px">
-        <div style="font-size:11px;color:var(--text-secondary);text-transform:capitalize">${m.data.toLocaleDateString("pt-BR", { month: "short" })}</div>
-        <div style="font-size:13px;font-weight:700">${formatarMoeda(m.parcelas)}</div>
-      </div>`,
-      )
-      .join("") +
-      (restantes > 0
-        ? `<div style="flex:0 0 auto;display:flex;align-items:center;justify-content:center;padding:8px 10px;background:var(--bg-card);border:1px solid var(--border-light);border-radius:10px;font-size:13px;font-weight:700;color:var(--text-secondary)" title="Mais ${restantes} ${restantes === 1 ? "mês" : "meses"} com parcelas">+${restantes}</div>`
-        : "");
-
     el.innerHTML = `
-      <div class="card" style="padding:16px">
-        <div style="display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;margin-bottom:10px">
-          <i data-lucide="calendar-check" class="icon icon-sm" style="color:var(--success)"></i>
-          Suas parcelas terminam em ${fim.toLocaleDateString("pt-BR", { day: "2-digit", month: "long" })}
-        </div>
-        <div style="display:flex;gap:8px">${linha}</div>
+      ${visiveis
+        .map((m) => {
+          const nome = nomeMes(m.data) + (m.data.getFullYear() !== anoAtual ? ` ${m.data.getFullYear()}` : "");
+          return `
+        <div class="mes-linha">
+          <div>
+            <div class="mes-nome">${nome}</div>
+            <div class="assistente-apoio">${m.parcelas > 0 ? "parcelas " + formatarMoeda(m.parcelas) : "sem parcelas"}</div>
+          </div>
+          <div class="mes-sobra${m.sobra < 0 ? " negativo" : ""}">${m.sobra < 0 ? "faltam" : "sobram"} ${formatarMoeda(Math.abs(m.sobra))}</div>
+        </div>`;
+        })
+        .join("")}
+      <div class="mes-rodape">
+        <span class="assistente-apoio">${fim ? `Última parcela em ${fim.toLocaleDateString("pt-BR")}` : "Sem parcelas pendentes"}</span>
+        ${meses.length > 3 ? `<button type="button" class="btn-text" onclick="alternarMesesAssistente()">${mesesExpandidos ? "Ver menos" : "Ver todos"}</button>` : ""}
       </div>`;
-    if (window.lucide) lucide.createIcons();
-  }
-
-  // 4. Gasto do dia, como apoio (texto menor, sem ser o maior numero da tela)
-  function renderGastoDia() {
-    const el = document.getElementById("visao-gastodia");
-    if (!el) return;
-    const ritmo = gastoHoje();
-    if (totalRenda() <= 0) { el.innerHTML = ""; return; }
-    el.innerHTML = `
-      <div style="text-align:center;font-size:13px;color:var(--text-secondary)">
-        <i data-lucide="coins" class="icon icon-sm" style="vertical-align:-3px"></i>
-        Até <b style="color:var(--text)">${formatarMoeda(Math.max(0, ritmo))}</b> por dia sem mexer na sua meta
-      </div>`;
-    if (window.lucide) lucide.createIcons();
-  }
-
-  // ─── Render Indicadores ────────────────────────────────────────────────────
-
-  function renderIndicadores() {
-    const hoje = gastoHoje();
-    const saldo = saldoDisponivel();
-    const renda = totalRenda();
-    const desp = totalDespesasFixas();
-    const parc = parcelaMensalTotal();
-    const comprometido = desp + parc;
-    const pct = renda > 0 ? Math.round((comprometido / renda) * 100) : 0;
-
-    let classeHoje = "positivo";
-    if (hoje <= 0) classeHoje = "alerta";
-    else if (hoje < 50) classeHoje = "";
-
-    document.getElementById("assistente-indicadores").innerHTML = `
-      <div class="indicador-card destaque ${classeHoje}">
-        <div class="indicador-icone">
-          <i data-lucide="coins" style="width:22px;height:22px;stroke:white;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"></i>
-        </div>
-        <div>
-          <div class="indicador-label">Pode gastar hoje</div>
-          <div class="indicador-valor">${formatarMoeda(Math.max(0, hoje))}</div>
-          <div class="indicador-sub">sem comprometer o orçamento</div>
-        </div>
-      </div>
-
-      <div class="indicador-card">
-        <div class="indicador-label">Saldo livre/mês</div>
-        <div class="indicador-valor" style="color:${saldo >= 0 ? "var(--success)" : "var(--danger)"}">${formatarMoeda(saldo)}</div>
-        <div class="indicador-sub">após despesas e dívidas</div>
-      </div>
-
-      <div class="indicador-card">
-        <div class="indicador-label">Renda total</div>
-        <div class="indicador-valor">${formatarMoeda(renda)}</div>
-        <div class="indicador-sub">${pct}% comprometido</div>
-      </div>
-
-      <div class="indicador-card">
-        <div class="indicador-label">Despesas fixas</div>
-        <div class="indicador-valor" style="color:var(--warning)">${formatarMoeda(desp)}</div>
-        <div class="indicador-sub">${(() => {
-          const n = (orcamento.despesas || []).filter((d) => !despesaDuplicada(d)).length;
-          if (n === 0) return (orcamento.despesas || []).length ? "Nenhuma fora das dívidas" : "Nenhuma cadastrada";
-          return `${n} ${n === 1 ? "categoria" : "categorias"}`;
-        })()}</div>
-      </div>
-
-      <div class="indicador-card">
-        <div class="indicador-label">Parcelas/mês</div>
-        <div class="indicador-valor" style="color:var(--danger)">${formatarMoeda(parc)}</div>
-        <div class="indicador-sub">${totalParcelas()} pendentes no total</div>
-      </div>
-
-      <div class="indicador-card">
-        <div class="indicador-label">Meta economia</div>
-        <div class="indicador-valor" style="color:var(--primary)">${formatarMoeda(orcamento.metaEconomia || 0)}</div>
-        <div class="indicador-sub">por mês</div>
-      </div>
-    `;
-    if (window.lucide) lucide.createIcons();
   }
 
   function gerarPlanoAcao() {
@@ -444,7 +341,7 @@
     }
     if (atrasadas.length) {
       const total = atrasadas.reduce((s, p) => s + (p.valor || 0), 0);
-      acoes.push({ icone: "alert-triangle", titulo: `Regularize ${atrasadas.length} parcela(s) atrasada(s)`, texto: `${formatarMoeda(total)} em atraso. Priorize negociar juros antes de investir qualquer sobra.`, urgente: true });
+      acoes.push({ icone: "alert-triangle", titulo: `Regularize ${window.Regras.plural(atrasadas.length, "parcela atrasada", "parcelas atrasadas")}`, texto: `${formatarMoeda(total)} em atraso. Priorize negociar juros antes de investir qualquer sobra.`, urgente: true });
     }
     if (saldo < 0) {
       acoes.push({ icone: "scissors", titulo: "Reequilibre o orçamento", texto: `Faltam ${formatarMoeda(Math.abs(saldo))} para fechar o mês. Pause gastos não essenciais e revise despesas fixas.`, urgente: true });
@@ -473,293 +370,26 @@
     if (window.lucide) lucide.createIcons();
   }
 
+  // 4. Reserva: quanto tem, quanto falta e o controle "Guardar por mês"
   function renderReserva() {
+    const el = document.getElementById("assistente-reserva");
+    if (!el) return;
     const pct = percentualReserva();
     const atual = orcamento.reservaAtual || 0;
     const meta = orcamento.metaReserva || 0;
+    if (meta <= 0) {
+      el.innerHTML = `
+        <div class="assistente-texto"><b>${formatarMoeda(atual)}</b> guardados</div>
+        <div class="assistente-apoio">Defina a reserva desejada na aba Orçamento.</div>`;
+      return;
+    }
     const falta = Math.max(0, meta - atual);
-    const meses =
-      meta > 0 && saldoDisponivel() > 0
-        ? Math.ceil(falta / Math.max(1, saldoDisponivel() * 0.3))
-        : null;
-
-    document.getElementById("assistente-reserva").innerHTML = `
-      <div class="progresso-label">
-        <span>${formatarMoeda(atual)} acumulados</span>
-        <span>${Math.round(pct)}%</span>
-      </div>
-      <div class="progresso-barra">
+    el.innerHTML = `
+      <div class="assistente-texto"><b>${formatarMoeda(atual)}</b> de ${formatarMoeda(meta)} ·
+        ${falta > 0 ? `faltam ${formatarMoeda(falta)}` : `<span class="meta-atingida">meta atingida</span>`}</div>
+      <div class="progresso-barra" role="progressbar" aria-label="Reserva" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100">
         <div class="progresso-preenchimento" style="width:${pct}%"></div>
-      </div>
-      <div style="margin-top:10px;font-size:13px;color:var(--text-secondary)">
-        Meta: <strong style="color:var(--text)">${formatarMoeda(meta)}</strong>
-        ${falta > 0 ? ` &bull; Faltam <strong style="color:var(--danger)">${formatarMoeda(falta)}</strong>` : " &bull; <strong style='color:var(--success)'>Meta atingida!</strong>"}
-        ${meses ? ` &bull; Previsão: <strong>${meses} meses</strong>` : ""}
-      </div>
-    `;
-  }
-
-  // ─── Insights da IA (geracao local, sem API) ───────────────────────────────
-
-  function gerarInsights() {
-    const insights = [];
-    const saldo = saldoDisponivel();
-    const renda = totalRenda();
-    if (renda === 0) {
-      insights.push({
-        tipo: "info",
-        icone: "info",
-        titulo: "Configure sua renda",
-        texto: "Acesse a aba Orçamento e informe sua renda mensal para receber insights personalizados.",
-      });
-    } else {
-      // Alertar so quando ha acao possivel: sobra do mes negativa
-      if (saldo < 0) {
-        insights.push({
-          tipo: "alerta",
-          icone: "alert-circle",
-          titulo: "Este mês falta fechar a conta",
-          texto: `Suas despesas e parcelas superam a renda em ${formatarMoeda(Math.abs(saldo))}. Veja o que dá para adiar na aba Orçamento.`,
-        });
-      }
-
-      // Parcelas tem data fixa: mostrar quando terminam, nao um prazo estimado
-      const fim = ultimaParcelaPendente();
-      if (fim) {
-        insights.push({
-          tipo: "meta",
-          icone: "calendar-check",
-          titulo: "Quando suas parcelas terminam",
-          texto: `A última parcela vence em ${fim.toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" })}.`,
-        });
-      }
-
-      const economia = orcamento.metaEconomia || 0;
-      if (economia === 0 && saldo > 0) {
-        insights.push({
-          tipo: "dica",
-          icone: "piggy-bank",
-          titulo: "Defina uma meta de economia",
-          texto: `Você tem ${formatarMoeda(saldo)} de saldo livre. Estabelecer uma meta mensal garante progresso consistente.`,
-        });
-      }
-
-      if (saldo > 0 && (orcamento.metaReserva || 0) <= (orcamento.reservaAtual || 0)) {
-        insights.push({
-          tipo: "dica",
-          icone: "line-chart",
-          titulo: "Rentabilize com segurança",
-          texto: "Com as contas em dia, priorize uma reserva de liquidez e baixo risco. Compare sempre custos, prazo, resgate e rentabilidade líquida; desconfie de retorno alto garantido.",
-        });
-      }
-
-      const _div4 = window.getDividas ? window.getDividas() : [];
-      if (_div4.length > 0) {
-        const catContagem = {};
-        _div4.forEach((d) => {
-          catContagem[d.categoria || "outros"] = (catContagem[d.categoria || "outros"] || 0) + (d.valorTotal || 0);
-        });
-        const top = Object.entries(catContagem).sort((a, b) => b[1] - a[1])[0];
-        if (top) {
-          const nome = window.rotuloCategoria ? window.rotuloCategoria(top[0]) : top[0];
-          insights.push({
-            tipo: "info",
-            icone: "pie-chart",
-            titulo: `${nome} é seu maior gasto parcelado`,
-            texto: `${formatarMoeda(top[1])} no total nessa categoria.`,
-          });
-        }
-      }
-    }
-
-    return insights;
-  }
-
-  function renderInsights() {
-    const insights = gerarInsights();
-    const tipoLabels = {
-      alerta: "Alerta",
-      dica: "Dica",
-      info: "Info",
-      meta: "Meta"
-    };
-    document.getElementById("assistente-insights").innerHTML = insights
-      .map(
-        (i) => `
-      <div class="insight-card tipo-${escapeHtml(i.tipo)}">
-        <div class="insight-icone">
-          <i data-lucide="${escapeHtml(i.icone)}" style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"></i>
-        </div>
-        <div class="insight-texto">
-          <strong>${escapeHtml(tipoLabels[i.tipo] || "")}: ${escapeHtml(i.titulo)}</strong>${escapeHtml(i.texto)}
-        </div>
-      </div>`
-      )
-      .join("");
-    if (window.lucide) lucide.createIcons();
-  }
-
-  // ─── Grafico de projecao ───────────────────────────────────────────────────
-
-  function renderGraficoProjecao() {
-    const canvas = document.getElementById("graficoProjecao");
-    if (!canvas) return;
-    if (graficoProjecaoInstance) graficoProjecaoInstance.destroy();
-
-    const dados = projecao(6);
-    // achado 20: resumo acessivel do grafico de projecao
-    if (dados.length) {
-      const resumo = dados
-        .map((d) => `${d.label}: ${formatarMoeda(d.valor)}`)
-        .join("; ");
-      canvas.setAttribute("role", "img");
-      canvas.setAttribute(
-        "aria-label",
-        `Se guardar toda a sobra, nos próximos ${dados.length} meses. ${resumo}.`,
-      );
-    }
-    if (window.aplicarTemaGraficos) window.aplicarTemaGraficos();
-    graficoProjecaoInstance = new Chart(canvas, {
-      type: "line",
-      data: {
-        labels: dados.map((d) => d.label),
-        datasets: [
-          {
-            label: "Saldo acumulado",
-            data: dados.map((d) => d.valor),
-            borderColor: window.corTema ? corTema("--primary") : "#1F4E79",
-            backgroundColor: window.corTema ? corTema("--primary") + "22" : "rgba(31,78,121,0.13)",
-            fill: true,
-            tension: 0.4,
-            pointRadius: 4,
-            pointBackgroundColor: window.corTema ? corTema("--primary") : "#1F4E79",
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        interaction: {
-          intersect: false,
-          mode: "index"
-        },
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            backgroundColor: "rgba(0,0,0,0.8)",
-            titleFont: { size: 12 },
-            bodyFont: { size: 13, weight: "700" },
-            padding: 10,
-            cornerRadius: 8,
-            callbacks: {
-              label: (ctx) => " " + formatarMoeda(ctx.parsed.y)
-            }
-          }
-        },
-        scales: {
-          y: {
-            ticks: {
-              callback: (v) => "R$ " + Math.round(v).toLocaleString("pt-BR"),
-            },
-          },
-        },
-      },
-    });
-  }
-
-  // ─── Proximos meses ──────────────────────────────────────────────────────────
-
-  function renderSimulacao() {
-    const total = totalDividasPendentes();
-    const el = document.getElementById("simulacao-resultado");
-    if (!el) return;
-    const renda = totalRenda();
-
-    if (renda === 0) {
-      el.innerHTML = `
-        <div style="text-align:center;padding:24px 16px;color:var(--text-secondary)">
-          <i data-lucide="calendar-days" style="width:40px;height:40px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;margin-bottom:8px;opacity:.4"></i>
-          <div style="font-weight:700;font-size:15px;color:var(--text);margin-bottom:4px">Falta a sua renda</div>
-          <div style="font-size:13px;line-height:1.5">Informe sua renda mensal na aba Orçamento para ver os próximos meses.</div>
-        </div>`;
-      if (window.lucide) lucide.createIcons();
-      renderRanking();
-      renderSimulacaoExtra(0);
-      return;
-    }
-
-    if (total === 0) {
-      el.innerHTML = `
-        <div style="text-align:center;padding:20px;color:var(--success)">
-          <i data-lucide="party-popper" style="width:40px;height:40px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;margin-bottom:8px"></i>
-          <div style="font-weight:700;font-size:16px">Sem parcelas pendentes!</div>
-          <div style="font-size:13px;color:var(--text-secondary);margin-top:4px">A renda inteira fica livre para suas metas.</div>
-        </div>`;
-      if (window.lucide) lucide.createIcons();
-      renderRanking();
-      renderSimulacaoExtra(0);
-      return;
-    }
-
-    // Calendario real: uma linha por mes ate a ultima parcela (+1), com parcelas e sobra
-    const meses = calendarioProximosMeses();
-    el.innerHTML = meses
-      .map((m) => {
-        const sobraCor = m.sobra >= 0 ? "var(--success)" : "var(--danger)";
-        const nomeMesCal = `${m.data.toLocaleDateString("pt-BR", { month: "long" })} ${m.data.getFullYear()}`;
-        return `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--border-light)">
-          <div style="text-transform:capitalize;font-weight:700;font-size:14px;min-width:92px">${nomeMesCal}</div>
-          <div style="text-align:right">
-            <div style="font-size:12px;color:var(--text-secondary)">${m.parcelas > 0 ? "parcelas " + formatarMoeda(m.parcelas) : "sem parcelas"}</div>
-            <div style="font-weight:700;color:${sobraCor}">sobra ${formatarMoeda(m.sobra)}</div>
-          </div>
-        </div>`;
-      })
-      .join("");
-    if (window.lucide) lucide.createIcons();
-
-    renderGraficoProjecao();
-    renderRanking();
-    renderSimulacaoExtra(0);
-  }
-
-  function renderRanking() {
-    const el = document.getElementById("simulacao-ranking");
-    if (!el) return;
-    // so dividas ativas (com parcela pendente); quitadas nao poluem a lista
-    const divs = dividasAtivas();
-    if (!divs.length) {
-      el.innerHTML = `<p style="color:var(--text-secondary);font-size:13px">Nenhuma dívida ativa.</p>`;
-      return;
-    }
-
-    el.innerHTML = divs.map((d) => {
-      const total = (d.parcelas || []).length;
-      const pagas = (d.parcelas || []).filter((p) => p.status === "pago").length;
-      const pct = total > 0 ? Math.round((pagas / total) * 100) : 0;
-      const pendVal = (d.parcelas || []).filter((p) => p.status === "pendente").reduce((s, p) => s + (p.valor || 0), 0);
-      const quitada = pagas === total;
-
-      return `
-        <div class="card" style="margin-bottom:10px;padding:14px">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-            <div>
-              <div style="font-weight:700;font-size:15px">${escapeHtml(d.nome)}</div>
-              <div style="font-size:12px;color:var(--text-secondary)">${d.recorrente ? "Conta mensal" : `${pagas}/${total} parcelas pagas`}</div>
-            </div>
-            <div style="text-align:right">
-              <div style="font-weight:700;color:${quitada ? "var(--success)" : "var(--danger)"}">
-                ${quitada ? "Quitada" : formatarMoeda(pendVal)}
-              </div>
-              <div style="font-size:11px;color:var(--text-secondary)">${pct}% pago</div>
-            </div>
-          </div>
-          <div class="progresso-barra" style="height:6px">
-            <div class="progresso-preenchimento" style="width:${pct}%;background:${quitada ? "var(--success)" : "var(--gradient)"}"></div>
-          </div>
-        </div>`;
-    }).join("");
+      </div>`;
   }
 
   window.recalcularSimulacao = (extra = 0) => {
@@ -769,57 +399,29 @@
   function atualizarSliderMax() {
     const slider = document.getElementById("extraQuitacaoSlider");
     if (!slider) return;
-    // o teto do controle e a sobra real do mes, nao um valor fixo de R$ 2.000
-    const novoMax = Math.max(50, Math.ceil(Math.max(0, saldoDisponivel()) / 50) * 50);
-    slider.max = novoMax;
-    const labelMax = slider.parentElement?.querySelector("span:last-child");
-    if (labelMax) labelMax.textContent = formatarMoeda(novoMax);
+    // o teto do controle e a sobra real do mes, nao um valor fixo
+    slider.max = Math.max(50, Math.ceil(Math.max(0, saldoDisponivel()) / 50) * 50);
   }
 
+  // resposta do controle em texto: quanto a reserva terá em 6 meses e quando completa
   function renderSimulacaoExtra(extra) {
     const el = document.getElementById("simulacao-extra");
     if (!el) return;
     if (!extra || extra <= 0) {
-      el.innerHTML = `<p style="color:var(--text-secondary);font-size:13px;text-align:center">Mova o controle para ver em quanto tempo sua reserva fica completa.</p>`;
+      el.textContent = "Mova o controle para ver quanto a reserva terá em 6 meses.";
       return;
     }
-
     const atual = orcamento.reservaAtual || 0;
     const meta = orcamento.metaReserva || 0;
     const falta = Math.max(0, meta - atual);
-
-    if (meta <= 0) {
-      el.innerHTML = `
-        <div class="card" style="padding:14px;text-align:center;font-size:13px;color:var(--text-secondary)">
-          Defina uma reserva desejada na aba Orçamento para ver quando ela fica completa guardando ${formatarMoeda(extra)} por mês.
-        </div>`;
-      return;
+    let texto = `Em 6 meses a reserva terá <b>${formatarMoeda(atual + extra * 6)}</b>.`;
+    if (falta > 0) {
+      const n = Math.ceil(falta / extra);
+      const alvo = new Date();
+      alvo.setMonth(alvo.getMonth() + n);
+      texto += ` Completa em ${alvo.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}.`;
     }
-    if (falta <= 0) {
-      el.innerHTML = `
-        <div class="card" style="padding:14px;text-align:center">
-          <div style="color:var(--success);font-weight:700;font-size:15px">Sua reserva já está completa!</div>
-          <div style="color:var(--text-secondary);font-size:12px;margin-top:4px">Guarde os ${formatarMoeda(extra)} para suas próximas metas.</div>
-        </div>`;
-      return;
-    }
-
-    const mesesParaCompletar = Math.ceil(falta / extra);
-    const alvo = new Date();
-    alvo.setMonth(alvo.getMonth() + mesesParaCompletar);
-    const nomeAlvo = alvo.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
-
-    el.innerHTML = `
-      <div class="card" style="padding:14px">
-        <div style="display:flex;justify-content:space-between;margin-bottom:8px;font-size:14px">
-          <span style="color:var(--text-secondary)">Falta para a reserva</span>
-          <strong>${formatarMoeda(falta)}</strong>
-        </div>
-        <div style="background:var(--success-soft);border-radius:10px;padding:12px;text-align:center">
-          <div style="color:var(--success);font-weight:700;font-size:15px">Completa em ${nomeAlvo}</div>
-          <div style="color:var(--text-secondary);font-size:12px;margin-top:4px">Guardando ${formatarMoeda(extra)} por mês (${mesesParaCompletar} ${mesesParaCompletar === 1 ? "mês" : "meses"})</div>
-        </div>
-      </div>`;
+    el.innerHTML = texto;
   }
 
   // ─── Orcamento form ────────────────────────────────────────────────────────
@@ -902,6 +504,9 @@
   function renderOrcamentoUI() {
     renderResumoOrcamento();
     renderMetaSugestao();
+    // valor da renda em reais, embaixo do campo numérico
+    const rf = document.getElementById("rendaFormatada");
+    if (rf) rf.textContent = orcamento.rendaMensal ? formatarMoeda(orcamento.rendaMensal) : "";
   }
 
   function renderizarDespesas() {
@@ -918,8 +523,8 @@
     const duplicadas = itens.filter((x) => x.divida);
     const rotulo = (d) => escapeHtml(window.rotuloCategoria ? window.rotuloCategoria(d.categoria) : d.categoria || "");
     const btnRemover = (i) => `
-      <button onclick="removerDespesa(${i})" style="background:none;border:none;color:var(--danger);cursor:pointer;padding:4px;display:flex">
-        <i data-lucide="x" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"></i>
+      <button type="button" class="despesa-remover" onclick="removerDespesa(${i})" aria-label="Excluir ${escapeHtml(desp[i].nome)}">
+        <i data-lucide="x" class="icon icon-sm"></i>
       </button>`;
 
     const linhaNormal = ({ d, i }) => `
@@ -955,7 +560,7 @@
     };
 
     lista.innerHTML = `
-      <div class="card" style="padding:12px 16px">
+      <div class="despesas-itens">
         ${normais.map(linhaNormal).join("")}
         ${duplicadas.length ? `
           <details style="margin-top:8px">
@@ -1085,26 +690,15 @@
     btn.classList.add("ativo");
     btn.setAttribute("aria-selected", "true");
     document.getElementById("painel-" + tab)?.classList.add("ativo");
-    if (tab === "simulacao") {
-      const el = document.getElementById("simulacao-resultado");
-      if (el) {
-        el.innerHTML = `
-          <div style="text-align:center;padding:24px;color:var(--text-secondary)">
-            <div class="spinner" style="width:28px;height:28px;margin:0 auto 8px"></div>
-            <div style="font-size:13px">Carregando próximos meses...</div>
-          </div>`;
-      }
-      setTimeout(() => {
-        renderSimulacao();
-        atualizarSliderMax();
-      }, 100);
-    }
+    // aba Chat: a página não rola, só a conversa (CSS em .assistente-modo-chat)
+    document.getElementById("assistenteScreen")?.classList.toggle("assistente-modo-chat", tab === "chat");
     if (tab === "orcamento") renderOrcamentoUI();
     if (tab === "visao") renderTudo();
     if (tab === "chat") {
       renderChatPerguntas();
       personalizarSaudacaoChat();
       if (window.lucide) lucide.createIcons();
+      rolarChatParaFim();
     }
   };
 
@@ -1124,8 +718,10 @@
   // Chamado no logout/troca de conta: a conversa não pode passar para o próximo usuário
   window.limparChatAssistente = () => {
     historicoMensagensChat = [];
+    renderChatPerguntas();
     const c = document.getElementById('chatMensagens');
     if (c) c.innerHTML = '';
+    garantirSaudacaoChat();
   };
 
   // perguntas prontas geradas dos dados reais, trocadas conforme a situacao
@@ -1149,6 +745,8 @@
   function renderChatPerguntas() {
     const el = document.getElementById("chatPerguntas");
     if (!el) return;
+    if (historicoMensagensChat.length) { el.innerHTML = ""; el.hidden = true; return; }
+    el.hidden = false;
     el.innerHTML = gerarPerguntasChat()
       .map(
         (q) =>
@@ -1157,7 +755,19 @@
       .join("");
   }
 
+  // a conversa sempre começa pela saudação (some ao limpar o chat no login/logout)
+  function garantirSaudacaoChat() {
+    const c = document.getElementById("chatMensagens");
+    if (!c || document.getElementById("chatSaudacao")) return;
+    const w = document.createElement("div");
+    w.className = "chat-mensagem assistente";
+    w.innerHTML = '<div class="chat-avatar"><i data-lucide="bot" class="icon icon-sm"></i></div><div class="chat-balao" id="chatSaudacao"></div>';
+    c.prepend(w);
+    if (window.lucide) lucide.createIcons({ nodes: [w] });
+  }
+
   function personalizarSaudacaoChat() {
+    garantirSaudacaoChat();
     const el = document.getElementById("chatSaudacao");
     if (!el) return;
     const u = window.getCurrentUser && window.getCurrentUser();
@@ -1270,6 +880,7 @@
     if (btnEnviar) btnEnviar.disabled = true;
 
     historicoMensagensChat.push({ role: 'user', content: mensagem });
+    renderChatPerguntas();
 
     // Indicador de digitacao
     const container = document.getElementById('chatMensagens');
@@ -1329,12 +940,13 @@
 
   function renderTudo() {
     renderSobraMes();
-    renderFimParcelas();
+    renderProximosMeses();
     renderPlanoAcao();
-    renderGastoDia();
     renderReserva();
-    renderIndicadores();
-    renderInsights();
+    atualizarSliderMax();
+    const slider = document.getElementById("extraQuitacaoSlider");
+    renderSimulacaoExtra(slider ? parseFloat(slider.value) || 0 : 0);
+    if (window.lucide) lucide.createIcons();
   }
 
   window.iniciarAssistente = async () => {
