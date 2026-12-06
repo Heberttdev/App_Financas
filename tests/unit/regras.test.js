@@ -13,6 +13,7 @@ const {
   resumoDashboard,
   dividaDaDespesa,
   despesasDoMes,
+  fabVisivelAoRolar,
 } = require("../../web/js/regras.js");
 
 // "hoje" fixo: 10/12/2026 (mês que vem = jan/2027)
@@ -218,4 +219,13 @@ test("depois que a dívida acaba, a despesa fixa volta a contar", () => {
 test("parcela paga antes do mês do vencimento ainda cobre a despesa daquele mês", () => {
   const luz = { id: "luz", nome: "Luz", parcelas: [par("2026-12-10", 25, "pago", "2026-11-28")] };
   assert.equal(dividaDaDespesa({ nome: "Luz", valor: 26 }, [luz], "2026-12")?.id, "luz");
+});
+
+test("botão + some ao descer e volta ao subir, no topo e no fim", () => {
+  // página de 3000px, janela de 800px
+  assert.equal(fabVisivelAoRolar(0, 40, 3000, 800), true); // perto do topo
+  assert.equal(fabVisivelAoRolar(300, 400, 3000, 800), false); // descendo
+  assert.equal(fabVisivelAoRolar(400, 300, 3000, 800), true); // subindo
+  assert.equal(fabVisivelAoRolar(400, 404, 3000, 800), null); // tremida
+  assert.equal(fabVisivelAoRolar(2100, 2195, 3000, 800), true); // fim
 });

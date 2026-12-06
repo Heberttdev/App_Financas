@@ -222,6 +222,18 @@
     return r2(v);
   }
 
+  // Botão + ao rolar: some descendo (para não cobrir o conteúdo), volta
+  // subindo, perto do topo ou no fim da página (onde há espaço reservado).
+  // Devolve true (mostrar), false (esconder) ou null (manter).
+  function fabVisivelAoRolar(yAnterior, yAtual, alturaPagina, alturaJanela) {
+    const LIMIAR = 8;
+    if (yAtual <= 80) return true;
+    if (yAtual + alturaJanela >= alturaPagina - 24) return true;
+    if (yAtual > yAnterior + LIMIAR) return false;
+    if (yAtual < yAnterior - LIMIAR) return true;
+    return null;
+  }
+
   const Regras = {
     vencimentoRecorrente,
     qtdMesesRecorrente,
@@ -237,6 +249,7 @@
     temParcelaNoMes,
     dividaDaDespesa,
     despesasDoMes,
+    fabVisivelAoRolar,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = Regras;
   else raiz.Regras = Regras;

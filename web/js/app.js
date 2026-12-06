@@ -1016,6 +1016,28 @@
           }
         }
 
+        // Botão + some ao rolar para baixo e volta ao subir, para não cobrir
+        // valores e botões no meio da lista.
+        let fabUltimoY = window.scrollY;
+        window.addEventListener(
+          "scroll",
+          () => {
+            const fab = document.getElementById("fabNovaDivida");
+            const y = window.scrollY;
+            if (fab) {
+              const mostrar = window.Regras.fabVisivelAoRolar(
+                fabUltimoY,
+                y,
+                document.documentElement.scrollHeight,
+                window.innerHeight,
+              );
+              if (mostrar !== null) fab.classList.toggle("recolhido", !mostrar);
+            }
+            fabUltimoY = y;
+          },
+          { passive: true },
+        );
+
         // Navegação
         window.navegar = (t) => {
           // achado 29: sair do formulario com mudancas nao salvas pede confirmacao,
@@ -1046,6 +1068,7 @@
           const fab = document.getElementById("fabNovaDivida");
           if (fab) {
             fab.classList.toggle("visivel", t === "dashboard" || t === "dividas");
+            fab.classList.remove("recolhido");
           }
 
           if (t === "dashboard") {

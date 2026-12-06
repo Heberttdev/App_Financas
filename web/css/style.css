@@ -4248,3 +4248,16 @@ body:has(#assistenteScreen.assistente-modo-chat.active) {
 #rendas-extras-lista:empty {
   display: none;
 }
+
+/* Botão + recolhe ao rolar para baixo (não cobre o conteúdo) */
+.fab.recolhido {
+  transform: translateY(calc(100% + 24px));
+  opacity: 0;
+  pointer-events: none;
+}
+.fab {
+  transition: transform 0.2s ease, opacity 0.2s ease, box-shadow 0.15s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fab { transition: none; }
+}
