@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Política de privacidade · Gerenciador de Dívidas</title>
+    <meta name="description" content="Política de privacidade do Gerenciador de Dívidas." />
+    <link rel="icon" href="/icon-512.png" />
+    <script>
+      try {
+        var t = localStorage.getItem("tema");
+        if (t === "dark") document.documentElement.classList.add("dark-mode");
+        else if (t === "light") document.documentElement.classList.add("light-mode");
+      } catch (e) {}
+    </script>
+    <link rel="stylesheet" href="/css/paginas.css" />
+  </head>
+  <body>
+    <main class="pagina">
+      <a class="voltar" href="/">&larr; Voltar ao app</a>
+      <h1>Política de privacidade</h1>
+      <p class="atualizado">Última atualização: 6 de dezembro de 2026</p>
+
+      <p>Esta política explica quais dados pessoais o Gerenciador de Dívidas trata, por que, com quem compartilha e quais são os seus direitos, conforme a Lei Geral de Proteção de Dados Pessoais (LGPD, Lei nº 13.709/2018) e o Marco Civil da Internet (Lei nº 12.965/2014).</p>
+
+      <div class="caixa destaque">
+        <p><strong>Em resumo:</strong> o app guarda só o necessário para funcionar, não vende seus dados, não mostra anúncios e não usa rastreamento. Só você acessa as suas dívidas. Você pode excluir tudo a qualquer momento em Configurações.</p>
+      </div>
+
+      <h2>1. Quem é o responsável</h2>
+      <p>O controlador dos dados é <strong>Hebert</strong>, pessoa física, desenvolvedor do app. Canal para assuntos de privacidade e pedidos dos titulares: <a href="https://wa.me/5581988917076" rel="noopener">WhatsApp (81) 98891-7076</a>. Como agente de tratamento de pequeno porte, o responsável está dispensado de indicar encarregado (Resolução CD/ANPD nº 2/2022), mas atende diretamente por esse canal.</p>
+
+      <h2>2. Quais dados são tratados</h2>
+      <div class="tabela"><table>
+        <thead><tr><th>Dados</th><th>De onde vêm</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Conta</strong>: nome, e-mail, identificador da conta; foto do perfil, se entrar com Google. A senha é guardada pelo Google Firebase de forma cifrada e o app não tem acesso a ela.</td><td>Você, no cadastro ou no login com Google.</td></tr>
+          <tr><td><strong>Finanças</strong>: dívidas (nome, categoria, valores, parcelas, vencimentos, datas de pagamento) e orçamento (renda, rendas extras, despesas fixas, metas e reserva).</td><td>Você, ao usar o app.</td></tr>
+          <tr><td><strong>Mensagens do chat</strong> do Assistente.</td><td>Você, ao escrever no chat.</td></tr>
+          <tr><td><strong>Dados técnicos</strong>: endereço IP, data e hora de acesso, tipo de aparelho e navegador.</td><td>Registrados automaticamente pelos serviços de hospedagem e de login.</td></tr>
+          <tr><td><strong>Preferências</strong>: tema, lembretes e uma cópia das dívidas para uso sem internet.</td><td>Guardadas só no seu aparelho (veja <a href="/cookies.html">Uso de cookies</a>).</td></tr>
+        </tbody>
+      </table></div>
+      <p>Dados financeiros não são considerados dados sensíveis pela LGPD (art. 5º, II), mas o app os trata com o mesmo cuidado. Não informe no app dados de terceiros nem dados sensíveis (como saúde ou religião) nos nomes das dívidas.</p>
+
+      <h2>3. Para que e com qual base legal</h2>
+      <div class="tabela"><table>
+        <thead><tr><th>Finalidade</th><th>Base legal (LGPD)</th></tr></thead>
+        <tbody>
+          <tr><td>Criar e manter sua conta, guardar e mostrar suas dívidas e seu orçamento, sincronizar entre aparelhos, enviar lembretes.</td><td>Execução do contrato, os <a href="/termos.html">Termos de uso</a> (art. 7º, V).</td></tr>
+          <tr><td>Responder suas perguntas no chat do Assistente com inteligência artificial.</td><td>Consentimento (art. 7º, I), dado quando você envia uma mensagem. Você pode deixar de usar o chat a qualquer momento; o resto do app continua funcionando.</td></tr>
+          <tr><td>Segurança, prevenção de fraudes e de acessos indevidos.</td><td>Legítimo interesse (art. 7º, IX).</td></tr>
+          <tr><td>Cumprir obrigações legais e atender pedidos de autoridades.</td><td>Obrigação legal (art. 7º, II).</td></tr>
+        </tbody>
+      </table></div>
+      <p>O app não usa seus dados para publicidade, não cria perfis de consumo e não toma decisões automatizadas que afetem seus direitos.</p>
+
+      <h2 id="ia">4. Chat do Assistente (inteligência artificial)</h2>
+      <p>Quando você envia uma mensagem no chat, o app manda ao fornecedor de inteligência artificial:</p>
+      <ul>
+        <li>as últimas mensagens da conversa;</li>
+        <li>um resumo das suas finanças: renda, despesas fixas, total em dívidas, parcelas do mês, saldo estimado e até 8 dívidas em aberto (nome e valor).</li>
+      </ul>
+      <p>Seu nome e seu e-mail <strong>não</strong> são enviados. A conversa não é salva pelo app: ela some ao limpar o chat ou fechar o app. O envio passa por um servidor intermediário (Cloudflare Workers), que confere se você está logado, e é processado pela Groq, Inc., nos Estados Unidos, conforme a <a href="https://groq.com/privacy-policy/" rel="noopener">política de privacidade da Groq</a>. Se não quiser compartilhar esses dados, não use o chat.</p>
+
+      <h2>5. Com quem os dados são compartilhados</h2>
+      <p>O app não vende nem aluga dados pessoais. Eles são compartilhados só com os fornecedores necessários para o app funcionar, que agem conforme as instruções do responsável:</p>
+      <ul>
+        <li><strong>Google (Firebase Authentication, Realtime Database e Hosting)</strong>: login, armazenamento dos dados e hospedagem do site. <a href="https://firebase.google.com/support/privacy" rel="noopener">Privacidade do Firebase</a>.</li>
+        <li><strong>Groq e Cloudflare</strong>: só as mensagens do chat e o resumo descritos acima.</li>
+        <li><strong>Google Fonts, unpkg e jsDelivr</strong>: entregam fontes, ícones e gráficos usados pelo app e recebem o seu endereço IP ao carregar esses arquivos.</li>
+      </ul>
+      <p>Os dados também podem ser fornecidos a autoridades quando houver ordem judicial ou obrigação legal.</p>
+
+      <h2>6. Transferência para outros países</h2>
+      <p>Esses fornecedores podem guardar ou processar dados fora do Brasil, principalmente nos Estados Unidos. A transferência ocorre nas hipóteses do art. 33 da LGPD, com as garantias contratuais e de segurança oferecidas por esses fornecedores e, no caso do chat, com o seu consentimento.</p>
+
+      <h2>7. Por quanto tempo</h2>
+      <ul>
+        <li><strong>Conta e dados financeiros</strong>: enquanto sua conta existir. Ao excluir a conta, as dívidas, o orçamento e o login são apagados na hora. Cópias técnicas mantidas pelos fornecedores são eliminadas conforme os prazos deles.</li>
+        <li><strong>Mensagens do chat</strong>: não são guardadas pelo app.</li>
+        <li><strong>Dados técnicos</strong>: pelos prazos dos fornecedores de hospedagem e de login, e pelo tempo exigido em lei, quando houver.</li>
+        <li><strong>Dados no aparelho</strong>: até você sair da conta, excluir a conta ou limpar os dados do app ou do navegador.</li>
+      </ul>
+
+      <h2>8. Segurança</h2>
+      <p>As conexões usam HTTPS. O banco de dados só permite que cada conta leia e altere os próprios dados, e as contas criadas com e-mail precisam ter o endereço confirmado. Nenhum sistema é totalmente imune a falhas. Se ocorrer um incidente de segurança que possa trazer risco ou dano relevante, você e a Autoridade Nacional de Proteção de Dados (ANPD) serão avisados, conforme o art. 48 da LGPD.</p>
+
+      <h2>9. Seus direitos</h2>
+      <p>Pelo art. 18 da LGPD, você pode, a qualquer momento:</p>
+      <ul>
+        <li>confirmar se tratamos seus dados e acessá-los (eles aparecem no próprio app);</li>
+        <li>corrigir dados incompletos ou errados (edite no app);</li>
+        <li>pedir a anonimização, o bloqueio ou a eliminação de dados desnecessários;</li>
+        <li>pedir a portabilidade dos seus dados;</li>
+        <li>eliminar seus dados, inclusive pelo botão <em>Excluir minha conta</em> em Configurações;</li>
+        <li>saber com quem seus dados são compartilhados;</li>
+        <li>revogar o consentimento, deixando de usar o chat;</li>
+        <li>reclamar à ANPD em <a href="https://www.gov.br/anpd" rel="noopener">gov.br/anpd</a>.</li>
+      </ul>
+      <p>Para exercer os direitos que não estão no próprio app, fale pelo <a href="https://wa.me/5581988917076" rel="noopener">WhatsApp (81) 98891-7076</a>. O pedido será atendido em até 15 dias, conforme o art. 19 da LGPD. Por segurança, pode ser pedida a confirmação de que a conta é sua.</p>
+
+      <h2>10. Crianças e adolescentes</h2>
+      <p>O app é destinado a maiores de 18 anos. Ele não coleta conscientemente dados de crianças. Se você é responsável e acredita que uma criança criou uma conta, peça a exclusão pelo contato acima.</p>
+
+      <h2>11. Mudanças nesta política</h2>
+      <p>Esta política pode ser atualizada. A data no topo indica a última versão, e mudanças importantes serão avisadas no app.</p>
+      <nav class="rodape" aria-label="Documentos">
+        <a href="/sobre.html">Sobre</a>
+        <a href="/como-usar.html">Como usar</a>
+        <a href="/termos.html">Termos de uso</a>
+        <a href="/privacidade.html" aria-current="page">Privacidade</a>
+        <a href="/cookies.html">Cookies</a>
+      </nav>
+    </main>
+  </body>
+</html>

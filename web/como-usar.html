@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Como usar o app · Gerenciador de Dívidas</title>
+    <meta name="description" content="Como usar o app do Gerenciador de Dívidas." />
+    <link rel="icon" href="/icon-512.png" />
+    <script>
+      try {
+        var t = localStorage.getItem("tema");
+        if (t === "dark") document.documentElement.classList.add("dark-mode");
+        else if (t === "light") document.documentElement.classList.add("light-mode");
+      } catch (e) {}
+    </script>
+    <link rel="stylesheet" href="/css/paginas.css" />
+  </head>
+  <body>
+    <main class="pagina">
+      <a class="voltar" href="/">&larr; Voltar ao app</a>
+      <h1>Como usar o app</h1>
+      <p class="atualizado">Guia rápido, do cadastro ao fim das dívidas.</p>
+
+      <h2>1. Entrar</h2>
+      <p>Entre com sua conta Google ou crie uma conta com e-mail e senha. No cadastro por e-mail, confirme o endereço pelo link que chega na sua caixa de entrada antes de entrar. Esqueceu a senha? Toque em <strong>Esqueci minha senha</strong> na tela de entrada.</p>
+
+      <h2>2. Cadastrar uma dívida</h2>
+      <p>Toque no botão <strong>+</strong> e escolha o tipo:</p>
+      <ul>
+        <li><strong>Única</strong>: um pagamento só, como um boleto.</li>
+        <li><strong>Parcelada</strong>: valor total dividido em parcelas, como um empréstimo ou uma compra no cartão.</li>
+        <li><strong>Recorrente</strong>: conta que se repete todo mês, como luz, água ou internet. Pode ter data para terminar ou não. O valor de cada mês pode ser ajustado na lista.</li>
+      </ul>
+      <p>Informe nome, categoria, valor e o primeiro vencimento. O botão + some quando você rola a lista para baixo e volta quando rola para cima.</p>
+
+      <h2>3. Marcar como pago</h2>
+      <p>Na tela <strong>Dívidas</strong>, abra a dívida e toque em <strong>Pagar</strong> na parcela. Marcou errado? Use <strong>Desfazer</strong> no aviso que aparece embaixo da tela.</p>
+
+      <h2>4. Ler o painel</h2>
+      <ul>
+        <li><strong>Falta pagar em (mês)</strong>: o que ainda falta no mês atual. Fica em <em>Atrasado</em> se alguma parcela venceu e em <em>Quitado</em> quando tudo foi pago. Toque para ver o relatório do mês.</li>
+        <li><strong>Próximo mês</strong>: quanto vence no mês seguinte.</li>
+        <li><strong>Falta no total</strong>: tudo o que falta pagar e até quando.</li>
+        <li><strong>Já pago</strong>: quanto você já pagou e a porcentagem do total.</li>
+      </ul>
+
+      <h2>5. Relatórios</h2>
+      <p>Veja os valores por mês e por categoria. Uma parcela paga conta no mês em que foi paga; uma parcela pendente conta no mês do vencimento.</p>
+
+      <h2>6. Assistente</h2>
+      <h3>Orçamento</h3>
+      <p>Informe sua renda, as despesas fixas (aluguel, mercado, transporte), a meta de economia e a reserva de emergência. Os valores são salvos sozinhos. Se uma despesa fixa já é uma dívida cadastrada, toque em <strong>Vincular</strong> para ela não ser contada duas vezes.</p>
+      <h3>Resumo</h3>
+      <p>Mostra quanto sobra no mês, os próximos meses, um plano de ação e quanto falta para a reserva. Use o controle deslizante para simular quanto guardar por mês.</p>
+      <h3>Chat</h3>
+      <p>Faça perguntas sobre as suas contas. Para responder, o app envia à inteligência artificial um resumo dos seus valores (veja a <a href="/privacidade.html#ia">Política de privacidade</a>). As respostas podem conter erros: confira antes de decidir.</p>
+
+      <h2>7. Lembretes</h2>
+      <p>No app Android, escolha em <strong>Configurações</strong> (ícone de engrenagem no topo do painel) quando ser avisado: no dia do vencimento ou 1, 3 ou 7 dias antes. Permita as notificações quando o Android pedir. No navegador a preferência fica salva, mas o aviso não é enviado.</p>
+
+      <h2>8. Sem internet</h2>
+      <p>Você pode consultar e marcar pagamentos sem internet. As mudanças ficam guardadas no aparelho e são enviadas quando a conexão voltar.</p>
+
+      <h2>9. Tema, sair e excluir a conta</h2>
+      <ul>
+        <li><strong>Tema claro ou escuro</strong>: em Configurações, em <em>Aparência</em>.</li>
+        <li><strong>Sair</strong>: botão Sair no topo do painel.</li>
+        <li><strong>Excluir a conta</strong>: em Configurações, em <em>Excluir minha conta</em>. Apaga todas as suas dívidas, o orçamento e a conta de forma definitiva.</li>
+      </ul>
+
+      <h2>Precisa de ajuda?</h2>
+      <p>Fale pelo <a href="https://wa.me/5581988917076?text=Ol%C3%A1!%20Preciso%20de%20ajuda%20com%20o%20Gerenciador%20de%20D%C3%ADvidas." rel="noopener">WhatsApp (81) 98891-7076</a>.</p>
+      <nav class="rodape" aria-label="Documentos">
+        <a href="/sobre.html">Sobre</a>
+        <a href="/como-usar.html" aria-current="page">Como usar</a>
+        <a href="/termos.html">Termos de uso</a>
+        <a href="/privacidade.html">Privacidade</a>
+        <a href="/cookies.html">Cookies</a>
+      </nav>
+    </main>
+  </body>
+</html>

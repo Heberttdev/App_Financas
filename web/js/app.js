@@ -2637,6 +2637,98 @@
           setBtnLoading(btn, false);
         };
 
+        // Excluir conta (LGPD art. 18, VI; exigência do Google Play)
+        function contaUsaSenha(u) {
+          return !!u && u.providerData.some((p) => p.providerId === "password");
+        }
+
+        window.abrirExcluirConta = () => {
+          const u = auth.currentUser;
+          if (!u) return;
+          document.getElementById("excluirSenhaGrupo").style.display = contaUsaSenha(u) ? "" : "none";
+          document.getElementById("excluirSenha").value = "";
+          document.getElementById("excluirConfirmacao").value = "";
+          document.getElementById("excluirErro").textContent = "";
+          window.fecharConfiguracoes();
+          document.getElementById("modalExcluirConta").style.display = "flex";
+          if (window.lucide) lucide.createIcons();
+          document.getElementById("tituloExcluirConta")?.focus();
+        };
+
+        window.fecharExcluirConta = () => {
+          document.getElementById("modalExcluirConta").style.display = "none";
+        };
+
+        function mensagemErroExclusao(codigo) {
+          switch (codigo) {
+            case "auth/wrong-password":
+            case "auth/invalid-credential":
+            case "auth/invalid-login-credentials":
+              return "Senha incorreta.";
+            case "auth/too-many-requests":
+              return "Muitas tentativas. Espere alguns minutos e tente de novo.";
+            case "auth/requires-recent-login":
+              return "Por segurança, saia, entre de novo na conta e repita a exclusão.";
+            case "auth/network-request-failed":
+              return "Sem conexão. Conecte-se à internet para excluir a conta.";
+            default:
+              return "Não foi possível excluir a conta. Tente de novo.";
+          }
+        }
+
+        window.excluirConta = async () => {
+          const u = auth.currentUser;
+          const erro = document.getElementById("excluirErro");
+          const btn = document.getElementById("btnExcluirConta");
+          if (!u) return;
+          erro.textContent = "";
+
+          const confirmacao = document.getElementById("excluirConfirmacao").value.trim().toUpperCase();
+          if (confirmacao !== "EXCLUIR") {
+            erro.textContent = "Digite EXCLUIR para confirmar.";
+            return;
+          }
+          const usaSenha = contaUsaSenha(u);
+          const senha = document.getElementById("excluirSenha").value;
+          if (usaSenha && !senha) {
+            erro.textContent = "Digite sua senha.";
+            return;
+          }
+
+          setBtnLoading(btn, true);
+          let ouvintesParados = false;
+          try {
+            // Confirma a identidade antes de apagar qualquer dado
+            if (usaSenha) {
+              await u.reauthenticateWithCredential(
+                firebase.auth.EmailAuthProvider.credential(u.email, senha),
+              );
+            } else {
+              const ultimoLogin = Date.parse(u.metadata.lastSignInTime || "");
+              if (!ultimoLogin || Date.now() - ultimoLogin > 5 * 60 * 1000) {
+                throw { code: "auth/requires-recent-login" };
+              }
+            }
+
+            const uid = u.uid;
+            limparListeners();
+            ouvintesParados = true;
+            localStorage.removeItem(`filaSync_${uid}`);
+            await db.ref("usuarios/" + uid).remove();
+            localStorage.removeItem(`cacheDividas_${uid}`);
+            await u.delete();
+
+            window.fecharExcluirConta();
+            await window.logout();
+            mostrarToast("Sua conta e seus dados foram excluídos.", "sucesso");
+          } catch (er) {
+            erro.textContent = mensagemErroExclusao(er && er.code);
+            // a conta continua: volta a ouvir o banco
+            if (ouvintesParados && auth.currentUser) carregarDividasRealtime();
+          }
+          setBtnLoading(btn, false);
+        };
+
         function gerarResumoDividas() {
           if (!dividas.length) return "Nenhuma dívida cadastrada.";
           let txt = "Resumo das dívidas:\n";

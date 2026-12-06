@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sobre o app · Gerenciador de Dívidas</title>
+    <meta name="description" content="Sobre o app do Gerenciador de Dívidas." />
+    <link rel="icon" href="/icon-512.png" />
+    <script>
+      try {
+        var t = localStorage.getItem("tema");
+        if (t === "dark") document.documentElement.classList.add("dark-mode");
+        else if (t === "light") document.documentElement.classList.add("light-mode");
+      } catch (e) {}
+    </script>
+    <link rel="stylesheet" href="/css/paginas.css" />
+  </head>
+  <body>
+    <main class="pagina">
+      <a class="voltar" href="/">&larr; Voltar ao app</a>
+      <h1>Sobre o app</h1>
+      <p class="atualizado">Gerenciador de Dívidas · versão 1.5</p>
+
+      <p>O Gerenciador de Dívidas ajuda você a organizar dívidas, parcelas e contas do mês num só lugar: quanto falta pagar este mês, o que vence a seguir, quanto já foi pago e quando tudo termina.</p>
+
+      <div class="caixa destaque">
+        <p><strong>Gratuito e sem anúncios.</strong> O app não vende seus dados, não mostra publicidade e não usa ferramentas de rastreamento.</p>
+      </div>
+
+      <h2>O que dá para fazer</h2>
+      <ul>
+        <li>Cadastrar dívidas únicas, parceladas ou recorrentes (como luz e água).</li>
+        <li>Marcar parcelas como pagas e ver o resumo do mês no painel.</li>
+        <li>Acompanhar relatórios por mês e por categoria.</li>
+        <li>Montar um orçamento com renda, despesas fixas, metas e reserva no Assistente.</li>
+        <li>Tirar dúvidas sobre as suas contas com o chat do Assistente, que usa inteligência artificial.</li>
+        <li>Receber lembretes de vencimento no app Android.</li>
+      </ul>
+
+      <h2>Quem faz o app</h2>
+      <p>O app é desenvolvido e mantido por <strong>Hebert</strong>, pessoa física, que é o responsável (controlador) pelos dados tratados no app, nos termos da Lei Geral de Proteção de Dados (Lei nº 13.709/2018).</p>
+
+      <h2>Contato</h2>
+      <p>Dúvidas, sugestões, problemas ou pedidos sobre seus dados:</p>
+      <p><a href="https://wa.me/5581988917076?text=Ol%C3%A1!%20Preciso%20de%20ajuda%20com%20o%20Gerenciador%20de%20D%C3%ADvidas." rel="noopener">WhatsApp: (81) 98891-7076</a></p>
+
+      <h2>Importante</h2>
+      <p>O app é uma ferramenta de organização. Ele não é banco, não faz pagamentos, não consulta seu CPF e não oferece crédito. As contas e as sugestões do Assistente servem de apoio e não substituem a orientação de um profissional de finanças.</p>
+
+      <h2>Documentos</h2>
+      <ul>
+        <li><a href="/como-usar.html">Como usar o app</a></li>
+        <li><a href="/termos.html">Termos de uso</a></li>
+        <li><a href="/privacidade.html">Política de privacidade</a></li>
+        <li><a href="/cookies.html">Uso de cookies e armazenamento local</a></li>
+      </ul>
+      <nav class="rodape" aria-label="Documentos">
+        <a href="/sobre.html" aria-current="page">Sobre</a>
+        <a href="/como-usar.html">Como usar</a>
+        <a href="/termos.html">Termos de uso</a>
+        <a href="/privacidade.html">Privacidade</a>
+        <a href="/cookies.html">Cookies</a>
+      </nav>
+    </main>
+  </body>
+</html>

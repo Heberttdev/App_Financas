@@ -87,7 +87,51 @@
             </select>
             <span id="notaLembreteAndroid" style="font-size:12px;color:var(--text-secondary);margin-top:6px;display:none">Os lembretes são enviados pelo app Android. No navegador a preferência fica salva, mas o aviso não é agendado.</span>
           </div>
+          <div class="configuracao-item configuracao-coluna">
+            <div>
+              <strong>Informações</strong>
+              <span>Ajuda, regras de uso e como seus dados são tratados.</span>
+            </div>
+            <nav class="configuracao-links" aria-label="Informações do app">
+              <a href="/sobre.html">Sobre</a>
+              <a href="/como-usar.html">Como usar o app</a>
+              <a href="/termos.html">Termos de uso</a>
+              <a href="/privacidade.html">Política de privacidade</a>
+              <a href="/cookies.html">Uso de cookies</a>
+            </nav>
+          </div>
+          <div class="configuracao-item configuracao-coluna">
+            <div>
+              <strong>Excluir minha conta</strong>
+              <span>Apaga de forma definitiva suas dívidas, o orçamento e a conta.</span>
+            </div>
+            <button class="btn-outline btn-perigo" id="btnAbrirExcluirConta" type="button" onclick="abrirExcluirConta()">
+              <i data-lucide="trash-2" class="icon icon-sm"></i> Excluir minha conta
+            </button>
+          </div>
           <button class="btn-outline configuracao-fechar" type="button" onclick="fecharConfiguracoes()">Fechar</button>
+        </div>
+      </div>
+
+      <div class="modal-overlay" id="modalExcluirConta" style="display:none">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tituloExcluirConta">
+          <h2 id="tituloExcluirConta" tabindex="-1"><i data-lucide="trash-2" class="icon"></i> Excluir minha conta</h2>
+          <p class="excluir-aviso">Isto apaga <strong>de forma definitiva</strong> todas as suas dívidas, o orçamento e a sua conta. Não dá para desfazer.</p>
+          <div class="form-group" id="excluirSenhaGrupo">
+            <label for="excluirSenha">Sua senha</label>
+            <input type="password" id="excluirSenha" autocomplete="current-password" />
+          </div>
+          <div class="form-group">
+            <label for="excluirConfirmacao">Digite EXCLUIR para confirmar</label>
+            <input type="text" id="excluirConfirmacao" autocomplete="off" autocapitalize="characters" />
+          </div>
+          <div id="excluirErro" class="erro-msg" role="alert"></div>
+          <div style="display:flex;gap:10px;margin-top:12px">
+            <button class="btn btn-danger" style="flex:1" id="btnExcluirConta" type="button" onclick="excluirConta()">
+              <span class="btn-spinner"></span> Excluir
+            </button>
+            <button class="btn-outline" style="flex:1" type="button" onclick="fecharExcluirConta()">Cancelar</button>
+          </div>
         </div>
       </div>
 
@@ -266,6 +310,16 @@
           </button>
           <button class="link" type="button" onclick="toggleAuthForm('login')">Já tenho conta</button>
         </div>
+        <p class="auth-legal">
+          Ao entrar ou criar uma conta, você concorda com os
+          <a href="/termos.html">Termos de uso</a> e a
+          <a href="/privacidade.html">Política de privacidade</a>.
+        </p>
+        <nav class="auth-links" aria-label="Informações do app">
+          <a href="/sobre.html">Sobre</a>
+          <a href="/como-usar.html">Como usar</a>
+          <a href="/cookies.html">Cookies</a>
+        </nav>
       </div>
 
       <div id="mainScreen" class="screen">

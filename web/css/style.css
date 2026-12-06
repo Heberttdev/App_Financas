@@ -4261,3 +4261,66 @@ body:has(#assistenteScreen.assistente-modo-chat.active) {
 @media (prefers-reduced-motion: reduce) {
   .fab { transition: none; }
 }
+
+/* Informações e exclusão de conta (Configurações) e textos legais no login */
+.configuracao-links {
+  display: flex;
+  flex-direction: column;
+}
+.configuracao-links a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--primary);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+  border-bottom: 1px solid var(--border-light);
+}
+.configuracao-links a:last-child { border-bottom: none; }
+.configuracao-links a::after {
+  content: "›";
+  margin-left: auto;
+  color: var(--text-secondary);
+  font-size: 20px;
+}
+#btnAbrirExcluirConta {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.configuracoes-modal {
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+.excluir-aviso {
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.5;
+  margin: 8px 0 16px;
+}
+.auth-legal {
+  max-width: 360px;
+  margin: 20px auto 0;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+.auth-legal a,
+.auth-links a { color: var(--primary); }
+.auth-links {
+  display: flex;
+  justify-content: center;
+  gap: 4px 18px;
+  flex-wrap: wrap;
+  margin: 8px auto 24px;
+  font-size: 13px;
+}
+.auth-links a { display: inline-block; padding: 10px 2px; }
+/* Configurações e Excluir conta cobrem a barra inferior (o botão Fechar não fica escondido) */
+#modalConfiguracoes,
+#modalExcluirConta { z-index: 10000; }
+.toast-container { z-index: 10001; }

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dividas-v15';
+const CACHE_NAME = 'dividas-v16';
 
 self.addEventListener('install', event => {
   self.skipWaiting();

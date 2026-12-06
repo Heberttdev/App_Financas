@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Uso de cookies · Gerenciador de Dívidas</title>
+    <meta name="description" content="Uso de cookies do Gerenciador de Dívidas." />
+    <link rel="icon" href="/icon-512.png" />
+    <script>
+      try {
+        var t = localStorage.getItem("tema");
+        if (t === "dark") document.documentElement.classList.add("dark-mode");
+        else if (t === "light") document.documentElement.classList.add("light-mode");
+      } catch (e) {}
+    </script>
+    <link rel="stylesheet" href="/css/paginas.css" />
+  </head>
+  <body>
+    <main class="pagina">
+      <a class="voltar" href="/">&larr; Voltar ao app</a>
+      <h1>Uso de cookies e armazenamento local</h1>
+      <p class="atualizado">Última atualização: 6 de dezembro de 2026</p>
+
+      <div class="caixa destaque">
+        <p><strong>O app não usa cookies de publicidade, de análise ou de rastreamento.</strong> Ele só guarda no seu aparelho o necessário para funcionar: manter você logado, lembrar suas preferências e permitir o uso sem internet.</p>
+      </div>
+
+      <h2>O que são</h2>
+      <p>Cookies e armazenamento local são pequenos arquivos que um site guarda no seu navegador ou aparelho. O Gerenciador de Dívidas não cria cookies próprios; usa o armazenamento local do navegador (localStorage, sessionStorage, IndexedDB e cache), que funciona de forma parecida.</p>
+
+      <h2>O que o app guarda no seu aparelho</h2>
+      <div class="tabela"><table>
+        <thead><tr><th>Item</th><th>Para quê</th><th>Até quando</th></tr></thead>
+        <tbody>
+          <tr><td>Sessão de login (IndexedDB, Firebase)</td><td>Manter você logado com segurança.</td><td>Até sair ou excluir a conta.</td></tr>
+          <tr><td><code>userLoggedIn</code>, <code>userEmail</code>, <code>userUid</code> (sessionStorage)</td><td>Reabrir o app já logado durante a sessão.</td><td>Até fechar a aba ou sair.</td></tr>
+          <tr><td><code>cacheDividas_…</code> e <code>filaSync_…</code></td><td>Mostrar suas dívidas sem internet e enviar as mudanças quando a conexão voltar.</td><td>Até excluir a conta ou limpar os dados.</td></tr>
+          <tr><td><code>tema</code></td><td>Lembrar o tema claro ou escuro.</td><td>Até limpar os dados.</td></tr>
+          <tr><td><code>antecedenciaNotificacao</code></td><td>Lembrar quando você quer ser avisado dos vencimentos.</td><td>Até limpar os dados.</td></tr>
+          <tr><td><code>onboardingVisto</code></td><td>Não mostrar de novo a apresentação inicial.</td><td>Até limpar os dados.</td></tr>
+          <tr><td>Cache do app (service worker)</td><td>Abrir o app mais rápido e sem internet.</td><td>Substituído a cada nova versão.</td></tr>
+        </tbody>
+      </table></div>
+      <p>Todos esses itens são estritamente necessários para o app funcionar ou para atender a uma escolha sua, por isso não dependem de consentimento. Eles não são usados para identificar você em outros sites.</p>
+
+      <h2>Serviços de terceiros</h2>
+      <ul>
+        <li><strong>Login com Google</strong>: ao entrar com Google, o próprio Google pode usar cookies nos domínios dele, conforme a <a href="https://policies.google.com/technologies/cookies?hl=pt-BR" rel="noopener">política de cookies do Google</a>.</li>
+        <li><strong>Google Fonts, unpkg e jsDelivr</strong>: entregam fontes, ícones e gráficos. O app não usa cookies desses serviços, mas eles recebem seu endereço IP ao entregar os arquivos.</li>
+      </ul>
+
+      <h2>Como apagar</h2>
+      <ul>
+        <li><strong>Sair</strong> encerra a sessão de login.</li>
+        <li><strong>Excluir minha conta</strong>, em Configurações, apaga também a cópia das dívidas guardada no aparelho.</li>
+        <li>No navegador: limpe os dados do site nas configurações de privacidade.</li>
+        <li>No Android: Configurações do sistema, Apps, Gerenciador de Dívidas, Armazenamento, <em>Limpar dados</em>.</li>
+      </ul>
+      <p>Sem esses itens o app não consegue manter você logado nem funcionar sem internet.</p>
+
+      <p>Mais detalhes na <a href="/privacidade.html">Política de privacidade</a>.</p>
+      <nav class="rodape" aria-label="Documentos">
+        <a href="/sobre.html">Sobre</a>
+        <a href="/como-usar.html">Como usar</a>
+        <a href="/termos.html">Termos de uso</a>
+        <a href="/privacidade.html">Privacidade</a>
+        <a href="/cookies.html" aria-current="page">Cookies</a>
+      </nav>
+    </main>
+  </body>
+</html>
